@@ -1,0 +1,57 @@
+{
+ "app": "setup-note-inbox",
+ "note": "Claudeが公式リザルトから取ってきた結果。ノートを開くと自動で記入されます。",
+ "items": [
+  {
+   "id": "result-20261011-motegi-masato-tt",
+   "date": "2026-10-11",
+   "circuit": "もてぎ",
+   "driver": "渡邉賢人",
+   "alias": "masato",
+   "className": "Senior MAX",
+   "stype": "予選",
+   "time": "09:10",
+   "best": "38.540",
+   "topBest": "38.121",
+   "pos": 8,
+   "entrants": 10,
+   "weather": "晴れ",
+   "surface": "ドライ",
+   "memo": "リザルト：タイムトライアル 8位／10台（No.98）。トップ 65 本橋瑞希 38.121"
+  },
+  {
+   "id": "result-20261011-motegi-masato-heat",
+   "date": "2026-10-11",
+   "circuit": "もてぎ",
+   "driver": "渡邉賢人",
+   "alias": "masato",
+   "className": "Senior MAX",
+   "stype": "ヒート1",
+   "time": "10:51",
+   "best": "38.781",
+   "topBest": "38.386",
+   "pos": 7,
+   "entrants": 10,
+   "weather": "晴れ",
+   "surface": "ドライ",
+   "memo": "リザルト：予選ヒート10周 7位／10台（No.98）。最速 26 手塚大雅 38.386"
+  },
+  {
+   "id": "result-20261011-motegi-masato-final",
+   "date": "2026-10-11",
+   "circuit": "もてぎ",
+   "driver": "渡邉賢人",
+   "alias": "masato",
+   "className": "Senior MAX",
+   "stype": "決勝",
+   "time": "14:32",
+   "best": "39.058",
+   "topBest": "38.737",
+   "pos": 7,
+   "entrants": 10,
+   "weather": "晴れ",
+   "surface": "ドライ",
+   "memo": "リザルト：決勝15周 7位／10台（No.98）。優勝・最速 26 手塚大雅 38.737"
+  }
+ ]
+}
