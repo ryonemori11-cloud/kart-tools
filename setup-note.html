@@ -280,7 +280,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：14（リザルト自動記入つき）</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：15</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -385,6 +385,8 @@ const circName = n => CIRCUIT_RENAME[n] || n;
 // タイヤ名の変更（古い名前 → 新しい名前）
 const TIRE_RENAME = { "DUNLOP FD": "DUNLOP SLFD" };
 const tireName = n => TIRE_RENAME[n] || n;
+const CLASS_RENAME = { "SLレジェンド": "SSレジェンド" };
+const className = n => CLASS_RENAME[n] || n;
 function fixCircuitList(list){
   const out = [];
   (list || []).forEach(c => {
@@ -400,7 +402,7 @@ function normalizeRecord(r){
   const x = Object.assign(b, r);
   NUMF.forEach(f => { if (x[f] !== null && typeof x[f] !== "number") x[f] = parseNum(x[f]); });
   if (!x.id) x.id = uuid();
-  x.circuit = circName(x.circuit); x.tire = tireName(x.tire);
+  x.circuit = circName(x.circuit); x.tire = tireName(x.tire); x.className = className(x.className);
   x.created = x.created || Date.now(); x.updatedAt = x.updatedAt || x.created;
   return x;
 }
@@ -580,6 +582,8 @@ window.addEventListener("online", () => { fillMissingWeather(); checkInbox(); })
 
 // サイトに置いたリザルト（inbox.json）を読み、同じ日・サーキット・ドライバー・セッションの記録に書き足す（なければ新しく作る）
 let inboxBusy = false, inboxAt = 0;
+const INBOX_TXT = ["best", "topBest", "time", "weather", "surface", "className", "tire"];
+const INBOX_NUM = ["pos", "entrants", "gearF", "gearR"].concat(["FL", "FR", "RL", "RR"].flatMap(w => ["p" + w + "c", "p" + w + "h"]));
 async function checkInbox(){
   if (inboxBusy || !storageOK || !location.protocol.startsWith("http") || Date.now() - inboxAt < 60000) return;
   inboxBusy = true; inboxAt = Date.now();
@@ -597,7 +601,7 @@ async function checkInbox(){
       const keys = [it.driver, it.alias, it.fullName].map(norm).filter(Boolean);
       let drv = settings.drivers.find(x => [x.name, x.alias, x.fullName].map(norm).some(k => k && keys.includes(k)));
       if (!drv){ drv = { id: "drv-" + uuid(), name: it.driver, alias: it.alias || "", fullName: it.driver, updatedAt: Date.now() }; settings.drivers.push(drv); }
-      if (it.className) ensureInList("classes", it.className);
+      if (it.className) ensureInList("classes", className(it.className));
       const same = sorted(alive()).filter(r => r.date === it.date && r.circuit === circuit && r.driverId === drv.id && r.stype && r.stype === it.stype);
       const target = same[0] || records.find(r => r.id === it.id);
       if (target && editing && editing.rec.id === target.id) continue;   // 入力中の記録には触らない（次に開いた時に入れる）
@@ -605,20 +609,21 @@ async function checkInbox(){
       if (target){
         if (!target.deleted){
           let ch = false;
-          ["best", "topBest", "time", "weather", "surface", "className"].forEach(f => { if (!target[f] && it[f]){ target[f] = it[f]; ch = true; } });
-          ["pos", "entrants"].forEach(f => { if (target[f] == null && it[f] != null){ target[f] = parseNum(it[f]); ch = true; } });
+          INBOX_TXT.forEach(f => { if (!target[f] && it[f]){ target[f] = f === "tire" ? tireName(it[f]) : it[f]; ch = true; } });
+          INBOX_NUM.forEach(f => { if (target[f] == null && it[f] != null){ target[f] = parseNum(it[f]); ch = true; } });
           if (ch && it.memo && !(target.memo || "").includes(it.memo)){ target.memo = (target.memo ? target.memo + "\n" : "") + it.memo; ch = true; }
           if (ch){ target.updatedAt = Date.now(); await saveRecord(target); fill++; }
         }
       } else {
-        const r = normalizeRecord({ id: it.id, date: it.date, time: it.time || "", circuit, driverId: drv.id, driver: drv.name, className: it.className || "", stype: it.stype || "",
-          best: it.best || "", topBest: it.topBest || "", pos: it.pos, entrants: it.entrants, weather: it.weather || "", surface: it.surface || "", memo: it.memo || "", created: Date.now(), updatedAt: Date.now() });
+        const base = { id: it.id, date: it.date, circuit, driverId: drv.id, driver: drv.name, stype: it.stype || "", time: "", memo: it.memo || "", created: Date.now(), updatedAt: Date.now() };
+        INBOX_TXT.forEach(f => { if (it[f]) base[f] = it[f]; }); INBOX_NUM.forEach(f => { if (it[f] != null) base[f] = it[f]; });
+        const r = normalizeRecord(base);
         records.push(r); await saveRecord(r); add++;
       }
       applied.add(it.id);
     }
     await kvSet("inboxApplied", [...applied]); await saveSettings();
-    if (add || fill){ renderAll(); toast(`リザルトを記入しました（書き足し ${fill}件・新規 ${add}件）`); fillMissingWeather(); }
+    if (add || fill){ renderAll(); toast(`届いた記録を記入しました（書き足し ${fill}件・新規 ${add}件）`); fillMissingWeather(); }
   } catch (e){} finally { inboxBusy = false; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkInbox(); });
@@ -1132,7 +1137,7 @@ $("impFile").addEventListener("change", ev => {
       if ((j.schema || 1) > SCHEMA){ alert("新しい版で保存されたファイルです。ノートを新しい版にしてから読み込んでください"); return; }
       const s = j.settings || {};
       fixCircuitList(s.circuits).forEach(c => { const ex = settings.circuits.find(x => x.name === c.name); if (!ex) settings.circuits.push(c); else if (ex.lat == null && c.lat != null){ ex.lat = c.lat; ex.lon = c.lon; } });
-      (s.classes || []).forEach(v => ensureInList("classes", v)); (s.tires || []).forEach(v => ensureInList("tires", tireName(v)));
+      (s.classes || []).forEach(v => ensureInList("classes", className(v))); (s.tires || []).forEach(v => ensureInList("tires", tireName(v)));
       const remap = {};
       (s.drivers || []).forEach(d => {
         if (!d || !d.id) return;
@@ -1245,9 +1250,11 @@ async function init(){
     const s = await kvGet("settings");
     if (s) settings = Object.assign(settings, s, { filters: s.filters || {} });
     // 名前を変えたサーキット（APG・瑞浪）を、保存済みの一覧と記録にも反映
-    if (s && (JSON.stringify(s).match(/APG御殿場|FESTIKA瑞浪/) || settings.tires.some(t => TIRE_RENAME[t]))){
+    if (s && (JSON.stringify(s).match(/APG御殿場|FESTIKA瑞浪/) || settings.tires.some(t => TIRE_RENAME[t]) || settings.classes.some(c => CLASS_RENAME[c]))){
       settings.circuits = fixCircuitList(settings.circuits);
       settings.tires = [...new Set(settings.tires.map(tireName))];
+      settings.classes = [...new Set(settings.classes.map(className))];
+      if (settings.filters.className) settings.filters.className = className(settings.filters.className);
       if (settings.filters.tire) settings.filters.tire = tireName(settings.filters.tire);
       settings.filters.circuit = circName(settings.filters.circuit);
       await saveSettings(); await replaceAll(records);
