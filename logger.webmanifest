@@ -1,0 +1,13 @@
+{
+  "name": "ロガー解析・比較",
+  "short_name": "ロガー解析",
+  "start_url": "./logger-compare-v3.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
+  "icons": [
+    { "src": "icon-logger-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-logger-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

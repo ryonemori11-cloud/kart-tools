@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カートツール</title>
+<link rel="apple-touch-icon" href="icon-setup-180.png">
+<style>
+  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif; background:#f5f5f7; color:#1d1d1f; }
+  main{ max-width:520px; margin:0 auto; padding:48px 20px; }
+  h1{ font-size:28px; margin:0 0 24px; }
+  a{ display:flex; align-items:center; gap:16px; background:#fff; border-radius:18px; padding:16px; margin-bottom:12px; text-decoration:none; color:inherit; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  img{ width:56px; height:56px; border-radius:13px; box-shadow:0 0 0 1px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.08); }
+  b{ font-size:17px; } span{ display:block; color:#6e6e73; font-size:13px; margin-top:2px; }
+  p{ color:#6e6e73; font-size:13px; line-height:1.6; }
+</style>
+</head>
+<body><main>
+<h1>カートツール</h1>
+<a href="setup-note.html"><img src="icon-setup-180.png" alt=""><div><b>セット記録ノート</b><span>エア圧・ギアを記録して前回を調べる</span></div></a>
+<a href="logger-compare-v3.html"><img src="icon-logger-180.png" alt=""><div><b>ロガー解析・比較</b><span>Unipro / Alfano / Aim のCSVを比べる</span></div></a>
+<p>それぞれを開いてから、共有ボタン →「ホーム画面に追加」でアイコンを作ってください。記録はこの端末の中にだけ保存されます。</p>
+</main>
+<script>if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});</script>
+</body>
+</html>

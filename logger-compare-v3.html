@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="logger.webmanifest">
+<link rel="apple-touch-icon" href="icon-logger-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ロガー解析">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f5f7">
+<title>ロガーデータ解析・比較 v3</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#ffffff; --card2:#fbfbfd; --line:#e5e5ea; --line2:#d2d2d7;
+    --txt:#1d1d1f; --sub:#6e6e73; --sub2:#86868b; --accent:#0071e3; --accent-bg:#eef5ff;
+    --red:#d70015; --orange:#b25000; --green:#248a3d;
+  }
+  *{ box-sizing:border-box; }
+  [hidden]{ display:none !important; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font-size:15px; line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;
+    -webkit-font-smoothing:antialiased; }
+  .wrap{ max-width:1120px; margin:0 auto; padding:44px 20px 72px; }
+  header{ display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  header h1{ font-size:34px; font-weight:700; letter-spacing:-.015em; margin:0; }
+  header p{ margin:4px 0 0; color:var(--sub); }
+  #saveState{ font-size:12.5px; color:var(--sub2); }
+  #saveState.err{ color:var(--red); }
+  .card{ background:var(--card); border-radius:18px; padding:26px 28px; margin-top:20px;
+    box-shadow:0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.04); }
+  .card h2{ font-size:21px; font-weight:600; letter-spacing:-.01em; margin:0 0 4px; }
+  .lead{ color:var(--sub); font-size:13.5px; margin:0 0 18px; }
+  .sub{ color:var(--sub); font-size:13px; }
+  .small{ font-size:12.5px; }
+  .warn{ color:var(--orange); }
+  .row{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; }
+  .spacer{ flex:1; }
+  button, .btn{ font:inherit; font-size:14px; font-weight:500; border:none; border-radius:980px; padding:8px 18px;
+    cursor:pointer; background:var(--accent); color:#fff; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  button:hover, .btn:hover{ filter:brightness(1.07); }
+  button.secondary, .btn.secondary{ background:#e8e8ed; color:var(--txt); }
+  button.plain{ background:transparent; color:var(--accent); padding:6px 8px; }
+  button.danger{ background:transparent; color:var(--red); padding:6px 8px; }
+  button.mini{ font-size:12.5px; padding:4px 12px; }
+  button:disabled{ opacity:.4; cursor:default; filter:none; }
+  input[type=text], input[type=date], input[type=time], select, textarea{
+    font:inherit; font-size:14px; color:var(--txt); background:#fff; border:1px solid var(--line2); border-radius:10px;
+    padding:7px 11px; min-width:0; }
+  select{ padding-right:28px; }
+  input:focus, select:focus, textarea:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,113,227,.18); }
+  textarea{ width:100%; resize:vertical; }
+  .fl{ display:inline-flex; align-items:center; gap:8px; font-size:13.5px; color:var(--sub); }
+  .drop{ border:1.5px dashed #c7c7cc; border-radius:14px; padding:22px; text-align:center; color:var(--sub);
+    font-size:13.5px; margin-top:16px; background:var(--card2); transition:all .15s; }
+  .drop.over{ border-color:var(--accent); background:var(--accent-bg); color:var(--accent); }
+  .notice{ background:#fff7e6; color:#7a4b00; border-radius:12px; padding:12px 16px; font-size:13.5px; margin-top:16px; }
+  .notice.info{ background:var(--accent-bg); color:#0b4a8c; }
+  .panel{ background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-top:14px; }
+  /* datasets */
+  .dsgrid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; margin-top:16px; }
+  .ds{ background:var(--card2); border:1px solid var(--line); border-radius:16px; padding:16px 18px; }
+  .dshead{ display:flex; align-items:center; gap:8px; }
+  .dshead .dsName{ flex:1; font-weight:600; width:0; }
+  .dsrow2 .dsLogger{ flex:none; width:128px; }
+  .dsrow2{ display:flex; gap:8px; margin-top:8px; }
+  .dsrow2 .dsSession{ flex:1; width:0; }
+  .ds .meta-line{ margin-top:8px; }
+  .dot{ width:10px; height:10px; border-radius:50%; flex:none; display:inline-block; }
+  details{ margin-top:10px; border-top:1px solid var(--line); padding-top:10px; }
+  summary{ cursor:pointer; font-size:13.5px; font-weight:500; color:var(--txt); list-style:none; display:flex; align-items:center; gap:6px; }
+  summary::-webkit-details-marker{ display:none; }
+  summary::before{ content:"›"; display:inline-block; color:var(--sub2); font-size:17px; line-height:1; transition:transform .15s; width:10px; }
+  details[open] > summary::before{ transform:rotate(90deg); }
+  .parse-lines{ margin:8px 0 0; padding:0; list-style:none; font-size:12.5px; color:var(--sub); }
+  .parse-lines li{ padding:2px 0; word-break:break-all; }
+  .parse-lines li.w{ color:var(--orange); }
+  .form{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px 12px; margin-top:6px; }
+  .form label{ display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--sub); }
+  .form label input, .form label select{ width:100%; }
+  .form .wide{ grid-column:1/-1; }
+  .grp{ font-size:12px; font-weight:600; color:var(--sub2); letter-spacing:.04em; margin:16px 0 2px; }
+  .press{ display:grid; grid-template-columns:auto 1fr 1fr; gap:6px 10px; align-items:center; max-width:330px; margin-top:6px; font-size:12.5px; color:var(--sub); }
+  .press input{ width:100%; }
+  .derived{ font-size:12.5px; color:var(--sub); margin-top:8px; }
+  .derived b{ color:var(--txt); font-weight:600; }
+  /* tables */
+  .tbl{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; font-variant-numeric:tabular-nums; }
+  th, td{ border-bottom:1px solid var(--line); padding:9px 12px; text-align:right; white-space:nowrap; }
+  th{ color:var(--sub2); font-size:12px; font-weight:500; }
+  th.lbl, td.lbl{ text-align:left; }
+  tr.best td{ background:var(--accent-bg); }
+  tr.clickable{ cursor:pointer; }
+  tr.clickable:hover td{ background:#f5f5f7; }
+  tr.best.clickable:hover td{ background:#e3eefc; }
+  tr.excluded td{ color:var(--sub2); }
+  td.win{ color:var(--accent); font-weight:700; }
+  td.gap{ color:var(--sub); }
+  td select{ font-size:12.5px; padding:3px 24px 3px 8px; border-radius:8px; }
+  .badge{ display:inline-block; font-size:10.5px; color:var(--sub2); border:1px solid var(--line2); border-radius:6px; padding:0 5px; margin-left:4px; }
+  .stats{ display:flex; flex-wrap:wrap; gap:8px 26px; margin:4px 0 14px; }
+  .stat .k{ font-size:12px; color:var(--sub2); }
+  .stat .v{ font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; }
+  /* segmented */
+  .seg{ display:inline-flex; background:#e8e8ed; border-radius:10px; padding:2px; }
+  .seg button{ background:transparent; color:var(--txt); border-radius:8px; font-weight:500; padding:6px 16px; font-size:13.5px; }
+  .seg button.on{ background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .chk{ display:inline-flex; align-items:center; gap:6px; font-size:13.5px; }
+  .chk input{ accent-color:var(--accent); width:16px; height:16px; }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; margin-top:14px; }
+  .legend span{ display:inline-flex; align-items:center; gap:6px; }
+  #deltaSum{ font-size:13px; color:var(--sub); margin-top:6px; }
+  #deltaSum b{ color:var(--txt); font-variant-numeric:tabular-nums; }
+  .chartScroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:12px; }
+  canvas{ display:block; touch-action:pan-x pan-y; }
+  #readout{ font-size:12.5px; color:var(--sub); margin-top:8px; min-height:20px; font-variant-numeric:tabular-nums; line-height:1.7; }
+  #readout b{ color:var(--txt); font-weight:600; }
+  .empty{ color:var(--sub2); }
+  .mapRow{ display:flex; flex-wrap:wrap; gap:18px; margin-top:16px; align-items:flex-start; }
+  .mapBox{ flex:0 0 360px; max-width:100%; }
+  #map{ background:var(--card2); border:1px solid var(--line); border-radius:14px; cursor:crosshair; touch-action:manipulation; }
+  #mapNote{ font-size:12.5px; color:var(--sub); margin-top:6px; }
+  .cornerBox{ flex:1 1 380px; min-width:0; }
+  .cornerBox h3{ font-size:15px; font-weight:600; margin:0 0 6px; }
+  td.up{ color:var(--green); } td.down{ color:var(--red); }
+  @media (max-width:700px){ .mapBox{ flex:1 1 100%; } }
+  .circ-list{ margin:10px 0 0; padding:0; list-style:none; }
+  .circ-list li{ display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .circ-list li span.c{ color:var(--sub2); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .loading main{ opacity:.45; pointer-events:none; }
+  @media (max-width:700px){
+    .wrap{ padding:26px 12px 56px; }
+    header h1{ font-size:28px; }
+    .card{ padding:20px 16px; border-radius:16px; }
+    .dsgrid{ grid-template-columns:1fr; }
+    input[type=text], input[type=date], input[type=time], select, textarea{ font-size:16px; }
+  }
+</style>
+</head>
+<body class="loading">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ロガー解析</h1>
+      <p>Unipro・Alfano・Aim のデータを、同じ画面で比べる。</p>
+    </div>
+    <div id="saveState">読み込み中…</div>
+  </header>
+  <div id="notices"></div>
+
+  <main>
+  <section class="card">
+    <h2>データの読み込み</h2>
+    <p class="lead">純正ソフトで書き出したCSVを読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
+    <div class="row">
+      <label class="btn">CSVを選択<input type="file" id="impFile" accept=".csv,.txt,.tsv" multiple hidden></label>
+      <label class="fl">セッション名 <input type="text" id="impSession" placeholder="例：午前フリー" size="14"></label>
+      <label class="fl">ロガー <select id="impLogger"><option value="auto">自動判定</option><option>Unipro</option><option>Alfano</option><option>Aim</option></select></label>
+      <label class="fl">文字コード <select id="impEnc"><option value="auto">自動判定</option><option value="UTF-8">UTF-8</option><option value="Shift_JIS">Shift_JIS</option></select></label>
+      <span class="spacer"></span>
+      <button id="btnDemo" class="secondary">デモデータで試す</button>
+    </div>
+    <div class="drop" id="drop">ここにCSVファイルをドラッグ＆ドロップ（複数可）</div>
+  </section>
+
+  <section class="card">
+    <h2>データセット</h2>
+    <p class="lead">名前は「ドライバー名」、セッションは「午前フリー」などにしてください。同じドライバー名の中で日付・時刻が1つ前のセッションを「前回」として比べます。</p>
+    <div class="row">
+      <button id="btnExport" class="secondary">JSONに書き出す</button>
+      <label class="btn secondary">JSONを読み込む<input type="file" id="impJson" accept=".json,application/json" hidden></label>
+      <button id="btnUndo" class="plain" hidden></button>
+      <span class="spacer"></span>
+      <button id="btnClear" class="danger">全部クリア</button>
+    </div>
+    <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
+    <div id="impPanel" class="panel" hidden></div>
+    <div class="dsgrid" id="dsGrid"></div>
+  </section>
+
+  <section class="card">
+    <h2>ベスト比較</h2>
+    <p class="lead">ベストラップ・ベストセクター・理論ベスト（ベストセクターの合計）。除外したラップは計算に入りません。青字は全体の最速です。</p>
+    <div class="tbl" id="bestWrap"></div>
+  </section>
+
+  <section class="card">
+    <h2>ラップ</h2>
+    <div class="row" style="margin-bottom:12px"><label class="fl">データセット <select id="selDsLaps"></select></label></div>
+    <div id="lapStats"></div>
+    <div class="tbl" id="lapsWrap"></div>
+    <p class="sub small" style="margin-top:10px">行をタップすると、そのラップをグラフのラップ比較にセットします（基準はベストラップ）。「種別」でアウト・インなどを指定すると、ベスト・理論ベスト・統計から除外されます。「自動」は読み込み時に自動で付けた種別です。回転/速度は、速度30km/h以上での回転数÷速度の中央値です（ギア比の確認用）。</p>
+  </section>
+
+  <section class="card">
+    <h2>グラフ</h2>
+    <div class="row">
+      <span class="seg"><button id="modeDs" class="on">データセット比較</button><button id="modeLap">ラップ比較</button></span>
+    </div>
+    <div class="row" id="dsModeCtl" style="margin-top:12px">
+      <label class="fl">使うラップ <select id="selLapSel"><option value="best">各データセットのベスト</option><option value="num">ラップ番号で指定</option></select></label>
+      <label class="fl" id="lapNumWrap" hidden>ラップ番号 <input type="text" id="lapNum" size="3" value="1" inputmode="numeric"></label>
+      <label class="fl">デルタの基準 <select id="selDeltaRef"></select></label>
+    </div>
+    <div class="row" id="lapModeCtl" style="margin-top:12px" hidden>
+      <label class="fl">データセット <select id="selDsLapMode"></select></label>
+      <label class="fl">基準ラップ <select id="selLapA"></select></label>
+      <label class="fl">比較ラップ <select id="selLapB"></select></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="chk"><input type="checkbox" id="chDelta" checked>デルタ</label>
+      <label class="chk"><input type="checkbox" id="chSpeed" checked>速度</label>
+      <label class="chk"><input type="checkbox" id="chRpm" checked>回転数</label>
+      <label class="chk"><input type="checkbox" id="chEgt" checked>排気温度</label>
+      <label class="chk"><input type="checkbox" id="chWater" checked>水温</label>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="deltaSum"></div>
+    <div id="lapDiff" class="sub" style="margin-top:4px"></div>
+    <div class="mapRow">
+      <div class="mapBox"><canvas id="map"></canvas><div id="mapNote"></div></div>
+      <div class="cornerBox"><h3>コーナー別の最低速度</h3><div class="tbl" id="cornerWrap"></div></div>
+    </div>
+    <div class="chartScroll"><canvas id="chart"></canvas></div>
+    <div id="readout"></div>
+    <p class="sub small" style="margin-top:10px">横軸は、速度を積算して求めた距離を各ラップの周長で0〜100%にそろえたものです（推定値）。ロガーのメーカーや記録の細かさが違っても、同じ位置を重ねて比べられます。デルタは基準より遅いと上、速いと下で、右端の値はラップタイムの差と一致します。速度の無いデータは時間の割合で表示し、デルタは出しません。<br>C1・C2… は基準ラップの速度の谷（コーナー）に自動で付けた番号です。GPSの緯度・経度があるCSVではコース図を描き、カーソルの位置を点で示します（コース図をタップするとその位置にカーソルが移ります）。</p>
+  </section>
+
+  <section class="card">
+    <details id="circDetails" style="margin:0; border:none; padding:0">
+      <summary style="font-size:21px; font-weight:600">サーキット設定</summary>
+      <p class="lead" style="margin-top:8px">天気の自動取得に使う位置です。Googleマップでコースを長押しすると表示される「緯度, 経度」をそのまま貼り付けられます。</p>
+      <div class="row">
+        <input type="text" id="circName" placeholder="サーキット名" size="14">
+        <input type="text" id="circLatLon" placeholder="例：36.533, 140.227" size="22">
+        <button id="btnCircAdd" class="secondary">追加</button>
+        <span id="circMsg" class="sub small"></span>
+      </div>
+      <ul class="circ-list" id="circList"></ul>
+    </details>
+  </section>
+  </main>
+</div>
+
+<datalist id="dlClass"><option value="Senior MAX"><option value="MAX Masters"><option value="MAX Lights"><option value="Junior MAX"><option value="Micro MAX"><option value="FS-125 / X30"><option value="YAMAHA SS"><option value="スーパーSS"><option value="KT"></datalist>
+<datalist id="dlFrame"><option value="birelART"><option value="Kosmic"><option value="Tony Kart"><option value="EXPRIT"><option value="CRG"><option value="Praga"><option value="Sodi"><option value="FA Kart"><option value="OTK"></datalist>
+<datalist id="dlEngine"><option value="ROTAX MAX evo"><option value="ROTAX MAX"><option value="IAME X30"><option value="IAME KZ"><option value="PRD"><option value="YAMAHA KT100"></datalist>
+<datalist id="dlTireBrand"><option value="MOJO"><option value="ブリヂストン"><option value="ダンロップ"><option value="ヨコハマ"><option value="LeCont"><option value="VEGA"><option value="KOMET"><option value="MG"></datalist>
+<datalist id="dlTireType"><option value="ドライ"><option value="レイン"><option value="SL22"><option value="D5"><option value="D2"></datalist>
+
+<script>
+"use strict";
+/* =========================================================
+   ユーティリティ
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+  : "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+const pad2 = n => String(n).padStart(2, "0");
+function localDate(d = new Date()){ return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()); }
+function fmtDateTime(iso){ if (!iso) return ""; const d = new Date(iso); return `${d.getFullYear()}/${pad2(d.getMonth()+1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+function median(arr){
+  const a = arr.filter(v => v !== null && v !== undefined && isFinite(v)).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m-1] + a[m]) / 2;
+}
+function maxOf(arr){ let m = null; if (arr) for (const v of arr) if (v !== null && (m === null || v > m)) m = v; return m; }
+function minOf(arr){ let m = null; if (arr) for (const v of arr) if (v !== null && (m === null || v < m)) m = v; return m; }
+function hasVals(arr){ return !!arr && arr.some(v => v !== null); }
+function fmt(t){
+  if (t === null || t === undefined || !isFinite(t)) return "-";
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return m > 0 ? m + ":" + s.toFixed(3).padStart(6, "0") : s.toFixed(3);
+}
+function fmtGap(t){
+  if (t === null || t === undefined || !isFinite(t)) return "-";
+  if (Math.abs(t) < 0.0005) return "±0.000";
+  return (t > 0 ? "+" : "−") + Math.abs(t).toFixed(3);
+}
+const COLORS = ["#0071e3", "#ff3b30", "#34c759", "#ff9500", "#af52de", "#00a3bf", "#a2845e", "#ff2d55"];
+const LOGGERS = ["Unipro", "Alfano", "Aim"];
+
+/* =========================================================
+   状態
+   ========================================================= */
+let datasets = [];
+const DEFAULT_CIRCUITS = [
+  { name:"もてぎ", lat:36.533, lon:140.227 },
+  { name:"鈴鹿", lat:34.843, lon:136.531 },
+  { name:"APG", lat:35.285, lon:138.925 },
+  { name:"SUGO", lat:38.148, lon:140.773 },
+  { name:"瑞浪", lat:35.41525, lon:137.28556, since:2 },
+];
+const CIRCUIT_DEFAULTS_VER = 3;
+let settings = { circuits: DEFAULT_CIRCUITS.map(({ since, ...c }) => c), lastExport: null, circuitDefaultsVer: CIRCUIT_DEFAULTS_VER };
+let storageOK = true, persisted = null, undoInfo = null;
+const openState = new Set();   // 開いている details（"id:sec"）
+let chartMode = "ds", cursorFrac = null, chartState = null;
+
+const META_DEFAULT = { date:"", time:"", circuit:"", weather:"", airTemp:"", trackTemp:"", humidity:"", pressure:"", weatherNote:"",
+  airFLc:"", airFLh:"", airFRc:"", airFRh:"", airRLc:"", airRLh:"", airRRc:"", airRRh:"",
+  event:"", stype:"", surface:"", className:"", engine:"", frame:"", gearF:"", gearR:"", jet:"",
+  tireBrand:"", tireType:"", tireHeats:"", memo:"" };
+const WEATHERS = ["晴れ", "曇り", "雨", "霧", "雪", "雷雨"];
+
+function byId(id){ return datasets.find(d => d.id === id); }
+function dsLabel(d){ return (d.name || "無名") + (d.session ? " ／ " + d.session : ""); }
+
+// サーキット名の変更（古い名前 → 新しい名前）
+const CIRCUIT_RENAME = { "APG御殿場": "APG", "FESTIKA瑞浪": "瑞浪" };
+const circName = n => CIRCUIT_RENAME[n] || n;
+function fixCircuitList(list){
+  const out = [];
+  (list || []).forEach(c => {
+    if (!c || !c.name) return;
+    const name = circName(c.name), ex = out.find(x => x.name === name);
+    if (ex){ if (ex.lat == null && c.lat != null){ ex.lat = c.lat; ex.lon = c.lon; } }
+    else out.push(Object.assign({}, c, { name }));
+  });
+  return out;
+}
+function normalizeDataset(d){
+  if (!d.id) d.id = uuid();
+  if (!Array.isArray(d.laps)) d.laps = [];
+  d.laps.forEach(l => { if (!Array.isArray(l.sectors)) l.sectors = []; if (l.flag === undefined) l.flag = ""; });
+  if (!d.channels || typeof d.channels !== "object") d.channels = {};
+  if (!d.created) d.created = Date.now();
+  if (!d.updatedAt) d.updatedAt = d.created;
+  if (!d.color) d.color = nextColor();
+  if (d.logger === undefined) d.logger = "";
+  if (!d.parseInfo || !Array.isArray(d.parseInfo.lines)) d.parseInfo = { lines: [], warnings: [] };
+  if (!Array.isArray(d.parseInfo.warnings)) d.parseInfo.warnings = [];
+  const m = Object.assign({}, META_DEFAULT, d.meta || {});
+  // v2からの移行
+  if (!m.airFLc && (m.airFL || m.airF)) m.airFLc = m.airFL || m.airF;
+  if (!m.airFRc && (m.airFR || m.airF)) m.airFRc = m.airFR || m.airF;
+  if (!m.airRLc && (m.airRL || m.airR)) m.airRLc = m.airRL || m.airR;
+  if (!m.airRRc && (m.airRR || m.airR)) m.airRRc = m.airRR || m.airR;
+  if (!m.tireType && m.tire) m.tireType = m.tire;
+  if (m.weather === "ドライ" || m.weather === "ウェット"){ if (!m.surface) m.surface = m.weather; m.weather = ""; }
+  ["airFL","airFR","airRL","airRR","airF","airR","tire"].forEach(k => delete m[k]);
+  if (m.circuit) m.circuit = circName(m.circuit);
+  d.meta = m;
+  return d;
+}
+function nextColor(){
+  const used = new Set(datasets.map(d => d.color));
+  return COLORS.find(c => !used.has(c)) || COLORS[datasets.length % COLORS.length];
+}
+
+/* =========================================================
+   保存（IndexedDB が正本）
+   ========================================================= */
+const DB_NAME = "loggerCompareV3";
+let dbPromise = null;
+function db(){
+  if (!dbPromise) dbPromise = new Promise((res, rej) => {
+    if (!("indexedDB" in window)) return rej(new Error("IndexedDBが使えません"));
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains("datasets")) d.createObjectStore("datasets", { keyPath:"id" });
+      if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error("データベースが他のタブで使用中です"));
+  });
+  return dbPromise;
+}
+const reqP = rq => new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+const txDone = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("中断されました")); });
+async function idbAll(){ const d = await db(); return reqP(d.transaction("datasets").objectStore("datasets").getAll()); }
+async function kvGet(k){ const d = await db(); return reqP(d.transaction("kv").objectStore("kv").get(k)); }
+async function kvSet(k, v){ const d = await db(); const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); return txDone(tx); }
+async function idbPut(list){ const d = await db(); const tx = d.transaction("datasets", "readwrite"); const st = tx.objectStore("datasets"); list.forEach(x => st.put(x)); return txDone(tx); }
+async function idbDel(ids){ const d = await db(); const tx = d.transaction("datasets", "readwrite"); const st = tx.objectStore("datasets"); ids.forEach(id => st.delete(id)); return txDone(tx); }
+async function idbReplaceAll(list){ const d = await db(); const tx = d.transaction("datasets", "readwrite"); const st = tx.objectStore("datasets"); st.clear(); list.forEach(x => st.put(x)); return txDone(tx); }
+
+const dirty = new Set();
+let saveTimer = null;
+function setSaveState(text, err = false){ const el = $("saveState"); el.textContent = text; el.classList.toggle("err", err); }
+function markDirty(d){ d.updatedAt = Date.now(); dirty.add(d.id); scheduleSave(); }
+function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 400); setSaveState("保存中…"); }
+async function flushSave(){
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!storageOK){ setSaveState("自動保存できません（JSONに書き出してください）", true); return; }
+  if (!dirty.size){ setSaveState("保存済み"); return; }
+  const ids = [...dirty]; dirty.clear();
+  const list = ids.map(byId).filter(Boolean);
+  try { await idbPut(list); if (!dirty.size) setSaveState("保存済み"); }
+  catch (e){
+    ids.forEach(id => dirty.add(id));
+    const quota = e && (e.name === "QuotaExceededError" || /quota/i.test(e.message || ""));
+    setSaveState(quota ? "保存できません：容量不足です。不要なデータを削除するか、JSONに書き出してください" : "保存に失敗しました：" + (e && e.message || e), true);
+  }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
+window.addEventListener("pagehide", flushSave);
+async function saveSettings(){ if (storageOK) try { await kvSet("settings", settings); } catch (e){} }
+
+// 一括操作の前の状態を1つだけ残す（元に戻す用）
+async function saveUndo(label){
+  if (!storageOK) return;
+  await flushSave();
+  try { await kvSet("undo", { label, at: Date.now(), datasets: datasets.slice() }); undoInfo = { label }; }
+  catch (e){ undoInfo = null; }
+  renderUndo();
+}
+async function doUndo(){
+  let u = null;
+  try { u = await kvGet("undo"); } catch (e){}
+  if (!u){ undoInfo = null; renderUndo(); return; }
+  if (!confirm(`「${u.label}」をする前の状態に戻します。よろしいですか？`)) return;
+  const current = datasets.slice();
+  datasets = (u.datasets || []).map(normalizeDataset);
+  try {
+    await kvSet("undo", { label: "元に戻す", at: Date.now(), datasets: current });
+    undoInfo = { label: "元に戻す" };
+    await idbReplaceAll(datasets);
+    setSaveState("保存済み");
+  } catch (e){ setSaveState("保存に失敗しました：" + (e && e.message || e), true); }
+  renderAll();
+}
+function renderUndo(){
+  const b = $("btnUndo");
+  b.hidden = !undoInfo;
+  if (undoInfo) b.textContent = undoInfo.label === "元に戻す" ? "元に戻す前の状態に戻す" : `元に戻す（${undoInfo.label}）`;
+}
+
+// v2のデータを移行（v2のデータ自体は消さない）
+async function migrateV2(){
+  let fromIdb = null, fromLs = null;
+  try {
+    fromIdb = await new Promise(res => {
+      const r = indexedDB.open("loggerCompare");
+      r.onupgradeneeded = () => { r.transaction.abort(); };
+      r.onsuccess = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains("kv")){ d.close(); return res(null); }
+        const q = d.transaction("kv").objectStore("kv").get("state");
+        q.onsuccess = () => { d.close(); res(q.result || null); };
+        q.onerror = () => { d.close(); res(null); };
+      };
+      r.onerror = () => res(null);
+    });
+  } catch (e){}
+  try { fromLs = localStorage.getItem("loggerCompareV2"); } catch (e){}
+  const parse = s => { try { const a = JSON.parse(s); return Array.isArray(a) ? a : null; } catch (e){ return null; } };
+  const a = parse(fromIdb), b = parse(fromLs);
+  const chanCount = list => list ? list.reduce((n, d) => n + Object.keys(d.channels || {}).length, 0) : -1;
+  let src = a && b ? (chanCount(a) >= chanCount(b) ? a : b) : (a || b);
+  await kvSet("migratedV2", true);
+  if (!src || !src.length) return 0;
+  const base = Date.now();
+  datasets = src.map((d, i) => normalizeDataset({
+    ...d, legacyId: d.id, id: uuid(), created: base + i, updatedAt: base + i, raw: null,
+    parseInfo: { lines: ["v2から移行したデータです（元のCSVは保存されていないため、再解析はできません）"], warnings: [] },
+  }));
+  await idbPut(datasets);
+  return datasets.length;
+}
+
+function showNotice(html, kind = ""){
+  const n = document.createElement("div");
+  n.className = "notice " + kind;
+  n.innerHTML = html;
+  $("notices").appendChild(n);
+}
+
+function renderStorageInfo(){
+  const el = $("storageInfo");
+  if (!storageOK){ el.innerHTML = `<span class="warn">このブラウザ環境では自動保存できません。作業後は必ず「JSONに書き出す」で保存してください。</span>`; return; }
+  const parts = ["保存先：このブラウザ内"];
+  if (persisted === true) parts.push("永続保存：有効");
+  else if (persisted === false) parts.push(`<span class="warn">永続保存：未許可（容量不足のときにブラウザが削除する場合があります）</span>`);
+  let exp;
+  if (!settings.lastExport) exp = datasets.length ? `<span class="warn">最終書き出し：まだありません</span>` : "最終書き出し：まだありません";
+  else {
+    const days = Math.floor((Date.now() - Date.parse(settings.lastExport)) / 86400000);
+    const t = `最終書き出し：${fmtDateTime(settings.lastExport)}` + (days >= 1 ? `（${days}日前）` : "");
+    exp = days >= 7 && datasets.length ? `<span class="warn">${t}</span>` : t;
+  }
+  parts.push(exp);
+  el.innerHTML = parts.join(" ／ ") + `<br>HTMLファイルの名前や置き場所を変えると、保存データが見えなくなる場合があります。新しい版は同じ名前・同じ場所に上書きしてください。`;
+}
+
+/* =========================================================
+   CSV 読み込み
+   ========================================================= */
+async function decodeFile(file, forced){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (forced === "UTF-8") return { text: new TextDecoder("utf-8").decode(buf), enc: "UTF-8（指定）" };
+  if (forced === "Shift_JIS") return { text: new TextDecoder("shift_jis").decode(buf), enc: "Shift_JIS（指定）" };
+  if (buf[0] === 0xFF && buf[1] === 0xFE) return { text: new TextDecoder("utf-16le").decode(buf), enc: "UTF-16LE" };
+  if (buf[0] === 0xFE && buf[1] === 0xFF) return { text: new TextDecoder("utf-16be").decode(buf), enc: "UTF-16BE" };
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+    return { text, enc: (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) ? "UTF-8（BOM付き）" : "UTF-8" };
+  } catch (e){
+    return { text: new TextDecoder("shift_jis").decode(buf), enc: "Shift_JIS" };
+  }
+}
+function splitLine(line, delim){
+  const out = []; let cur = "", inQ = false;
+  for (let i = 0; i < line.length; i++){
+    const ch = line[i];
+    if (inQ){ if (ch === '"'){ if (line[i+1] === '"'){ cur += '"'; i++; } else inQ = false; } else cur += ch; }
+    else if (ch === '"') inQ = true;
+    else if (ch === delim){ out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function detectDelim(text){
+  const lines = text.split(/\r?\n/).filter(l => l.trim() !== "").slice(0, 60);
+  let best = ",", bestScore = -1;
+  for (const c of [",", ";", "\t"]){
+    const freq = {};
+    lines.forEach(l => { const n = splitLine(l, c).length; if (n > 1) freq[n] = (freq[n] || 0) + 1; });
+    let mode = 1, mf = 0;
+    for (const k in freq){ if (freq[k] > mf || (freq[k] === mf && +k > mode)){ mf = freq[k]; mode = +k; } }
+    const score = mf * 1000 + Math.min(mode, 999);
+    if (score > bestScore){ bestScore = score; best = c; }
+  }
+  return best;
+}
+function splitCSV(text, delim){
+  const rows = []; let row = [], cur = "", inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if (inQ){ if (ch === '"'){ if (text[i+1] === '"'){ cur += '"'; i++; } else inQ = false; } else cur += ch; }
+    else if (ch === '"') inQ = true;
+    else if (ch === delim){ row.push(cur); cur = ""; }
+    else if (ch === "\n"){ row.push(cur); rows.push(row); row = []; cur = ""; }
+    else if (ch !== "\r") cur += ch;
+  }
+  if (cur !== "" || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(c => String(c).trim() !== ""));
+}
+const norm = h => String(h ?? "").toLowerCase().replace(/[\s_\-\[\]\(\)\/\.\:%°・（）［］｢｣「」"']/g, "");
+function pickCol(H, used, exact, partial = [], exclude = []){
+  for (const p of exact){ const i = H.findIndex((h, j) => !used.has(j) && h === p); if (i >= 0){ used.add(i); return i; } }
+  for (const p of partial){ const i = H.findIndex((h, j) => !used.has(j) && h.includes(p) && !exclude.some(x => h.includes(x))); if (i >= 0){ used.add(i); return i; } }
+  return -1;
+}
+function guessLogger(text){
+  const head = text.slice(0, 4000).toLowerCase();
+  if (/aim csv|race ?studio|mychron|beacon markers/.test(head)) return "Aim";
+  if (/alfano/.test(head)) return "Alfano";
+  if (/unipro|unigo/.test(head)) return "Unipro";
+  return "";
+}
+const KW = ["lap","ラップ","周回","time","時間","タイム","時刻","speed","速度","車速","rpm","回転","egt","exhaust","排気","排温","water","水温","temp","温度","sector","セクター","区間","split","dist","距離"];
+const MM = ["max","min","avg","mean","最高","最低","最大","最小","平均","best","ベスト"];
+
+function parseText(text){
+  const delim = detectDelim(text);
+  const rows = splitCSV(text, delim);
+  if (rows.length < 2) return { error: "行が足りません（中身が空か、CSVではない可能性があります）" };
+
+  // 列名の行を探す（先頭25行）
+  let hi = -1, hs = 0;
+  for (let r = 0; r < Math.min(25, rows.length); r++){
+    const cells = rows[r].map(c => String(c).trim()).filter(c => c !== "");
+    if (cells.length < 2) continue;
+    const score = cells.reduce((a, c) => a + (isNaN(Number(c.replace(",", "."))) && KW.some(k => c.toLowerCase().includes(k)) ? 1 : 0), 0);
+    if (score > hs){ hs = score; hi = r; }
+  }
+  if (hi < 0) return { error: "列名の行が見つかりません（先頭25行に Lap・Time・Speed などの列名が必要です）" };
+  const headers = rows[hi].map(c => String(c).trim());
+  const H = headers.map(norm);
+  const metaRows = rows.slice(0, hi);
+  let data = rows.slice(hi + 1);
+
+  // 単位の行（数値が1つも無い行）
+  let unitsRow = null;
+  if (data.length && data[0].some(c => String(c).trim() !== "") &&
+      data[0].every(c => { const s = String(c).trim(); return s === "" || isNaN(Number(s.replace(",", "."))); }) &&
+      !data[0].some(c => /^\d+:\d/.test(String(c).trim()))){
+    unitsRow = data[0]; data = data.slice(1);
+  }
+
+  // 小数点がカンマか
+  let cDot = 0, cCom = 0;
+  data.slice(0, 300).forEach(r => r.forEach(c => { const s = String(c).trim(); if (/^-?\d+\.\d+$/.test(s)) cDot++; else if (/^-?\d+,\d+$/.test(s)) cCom++; }));
+  const decComma = delim !== "," && cCom > cDot;
+  const num = v => { if (v === undefined || v === null) return null; let s = String(v).trim(); if (s === "") return null; if (decComma) s = s.replace(",", "."); const n = Number(s); return isFinite(n) ? n : null; };
+  const clock = v => { let s = String(v ?? "").trim(); if (!s.includes(":")) return null; if (decComma) s = s.replace(",", "."); const p = s.split(":").map(Number); if (p.some(x => !isFinite(x))) return null; return p.reduce((a, b) => a * 60 + b, 0); };
+  const unitOf = i => (unitsRow && unitsRow[i] !== undefined ? String(unitsRow[i]) : "") + " " + headers[i];
+
+  // 列の割り当て（完全一致 → 部分一致、使った列は使わない）
+  const used = new Set();
+  let cTotal = pickCol(H, used, ["laptime","ラップタイム","lap時間","totaltime","total","合計","タイム","segmenttime"], ["laptime","ラップタイム","totaltime"], ["dist","距離","best","ベスト","max","min"]);
+  const cLap = pickCol(H, used, ["lap","laps","lapno","lapnr","lapnumber","lap#","ラップ","ラップ数","ラップno","周回","周","周回数","segment"], ["lapno","lapnum","ラップ番号","周回","lap","ラップ"], ["time","タイム","時間","dist","距離","sector","セクター","区間","speed","速度"]);
+  const cSec = [];
+  for (let s = 1; s <= 9; s++){
+    const re = new RegExp("^(s|sec|sector|split|区間|セクター)0?" + s + "(?!\\d)");
+    const i = H.findIndex((h, j) => !used.has(j) && re.test(h));
+    if (i < 0) break;
+    used.add(i); cSec.push(i);
+  }
+  let cTime = pickCol(H, used, ["time","times","timems","時間","時刻","経過時間","elapsed","elapsedtime","sessiontime","timestamp","t"], ["time","時間","経過","時刻"], ["lap","ラップ","sector","セクター","区間","best","ベスト","date","日付"]);
+  const cRpm = pickCol(H, used, ["rpm","回転数","回転","エンジン回転","enginespeed","engspeed","revs"], ["rpm","回転","revs","enginespeed"], MM);
+  const cSpeed = pickCol(H, used, ["speed","速度","車速","gpsspeed","speedgps","velocity","kmh","spd"], ["speed","速度","車速","velocity","kmh"], MM);
+  const cEgt = pickCol(H, used, ["egt","排気温度","排気温","排温","exhaust","exhausttemp"], ["egt","exhaust","排気","排温"], MM);
+  const cWater = pickCol(H, used, ["water","watertemp","水温","coolant","h2o","wtemp","冷却水温"], ["water","水温","coolant","h2o","wtemp","冷却水"], MM);
+  const cLat = pickCol(H, used, ["lat","latitude","緯度","gpslat","gpslatitude"], ["latitude","緯度","gpslat"]);
+  const cLon = pickCol(H, used, ["lon","long","lng","longitude","経度","gpslon","gpslong","gpslng","gpslongitude"], ["longitude","経度","gpslon","gpslong","gpslng"]);
+  const hasGps = cLat >= 0 && cLon >= 0;
+
+  const lapNoOf = r => { if (cLap < 0) return NaN; const m = String(r[cLap] ?? "").trim().match(/^-?\D{0,6}(\d+)/); return m ? Number(m[1]) : NaN; };
+  const hasChan = [cSpeed, cRpm, cEgt, cWater].some(c => c >= 0);
+
+  // Aim形式：ヘッダー前の「Beacon Markers」行でラップを区切る
+  let beacons = null;
+  metaRows.forEach(r => { if (norm(r[0]) === "beaconmarkers"){ const v = r.slice(1).map(num).filter(x => x !== null); if (v.length) beacons = v; } });
+
+  let rowsPerLap = 0;
+  if (cLap >= 0){
+    const cnt = {}; let cur = null;
+    data.forEach(r => { const n = lapNoOf(r); if (!isNaN(n)) cur = n; if (cur !== null) cnt[cur] = (cnt[cur] || 0) + 1; });
+    rowsPerLap = median(Object.values(cnt)) || 0;
+  }
+  let isChannel = false;
+  if (hasChan){
+    if (cLap >= 0) isChannel = rowsPerLap >= 5;
+    else isChannel = cTotal < 0 || data.length > 200 || !!beacons;
+  }
+  // ラップ一覧で、ラップタイムの列名が「Time」だけの場合
+  if (!isChannel && cTotal < 0 && cTime >= 0){
+    const v = data.slice(0, 50).map(r => String(r[cTime] ?? "").trim()).filter(Boolean);
+    const looksLap = v.length && v.filter(x => /^\d+:\d{1,2}([.,]\d+)?$/.test(x) || (+x.replace(",", ".") > 15 && +x.replace(",", ".") < 400) || (+x > 15000 && +x < 400000)).length >= v.length * 0.7;
+    if (looksLap){ cTotal = cTime; cTime = -1; }
+  }
+  if (!isChannel && cTotal < 0){
+    return { error: hasChan ? "速度などの列はありますが、ラップの区切りが分かりません（ラップ列かラップタイム列が必要です）" : "ラップタイムの列も、速度・回転数などの列も見つかりません" };
+  }
+
+  const info = { lines: [], warnings: [] };
+  const assigned = [];
+  const colName = i => `「${headers[i]}」`;
+  const lapTimeParser = ci => {
+    const vals = data.map(r => r[ci]);
+    const nums = vals.filter(v => !String(v ?? "").includes(":")).map(num).filter(v => v !== null && v > 0);
+    const med = median(nums);
+    const ms = med !== null && med > 1000;
+    const noDec = vals.filter(v => /^\s*\d+:\d{2}\s*$/.test(String(v ?? ""))).length;
+    const fn = v => { const s = String(v ?? "").trim(); if (s === "") return null; if (s.includes(":")) return clock(s); const n = num(s); if (n === null) return null; return ms ? n / 1000 : n; };
+    return { fn, ms, noDec };
+  };
+  const PT = cTotal >= 0 ? lapTimeParser(cTotal) : null;
+  const PS = cSec.map(lapTimeParser);
+  if (PT) assigned.push("ラップタイム=" + colName(cTotal) + (PT.ms ? "（ミリ秒→秒）" : ""));
+  if (cLap >= 0) assigned.push("ラップ=" + colName(cLap));
+  if (cSec.length) assigned.push("セクター=" + cSec.map(colName).join("") + (PS.some(p => p.ms) ? "（ミリ秒→秒）" : ""));
+  if ((PT && PT.noDec > 0) || PS.some(p => p.noDec > 0)) info.warnings.push("小数点以下の無いタイム（例 1:02）があります。Excelで開いて上書き保存したCSVの可能性があります。元のファイルを使ってください。");
+
+  let laps = [], channels = {}, skipped = 0, hz = null;
+
+  if (!isChannel){
+    // ---------- ラップ一覧CSV ----------
+    const seen = new Set(); let dup = 0;
+    data.forEach(r => {
+      const total = PT.fn(r[cTotal]);
+      if (total === null || total <= 0){ skipped++; return; }
+      let no;
+      if (cLap >= 0){ no = lapNoOf(r); if (isNaN(no)){ skipped++; return; } }
+      else no = laps.length ? laps[laps.length-1].lap + 1 : 1;
+      if (seen.has(no)){ dup++; no = Math.max(...seen) + 1; }
+      seen.add(no);
+      laps.push({ lap: no, total, sectors: PS.map((p, k) => p.fn(r[cSec[k]])), flag: "" });
+    });
+    if (dup) info.warnings.push(`同じラップ番号が${dup}回出てきたため、番号を振り直しました。`);
+  } else {
+    // ---------- チャンネルCSV ----------
+    let tVals = null, tNote = "";
+    if (cTime >= 0){
+      const rawT = data.map(r => r[cTime]);
+      const colon = rawT.slice(0, 50).some(v => String(v ?? "").includes(":"));
+      let tv = rawT.map(v => colon ? (clock(v) ?? num(v)) : num(v));
+      if (!colon){
+        const diffs = [];
+        for (let i = 1; i < tv.length && diffs.length < 3000; i++) if (tv[i] !== null && tv[i-1] !== null && tv[i] > tv[i-1]) diffs.push(tv[i] - tv[i-1]);
+        const md = median(diffs);
+        const msHint = /\bms\b|msec|ミリ/i.test(unitOf(cTime)) || /ms$/.test(H[cTime]);
+        if (msHint || (md !== null && md >= 5)){ tv = tv.map(v => v === null ? null : v / 1000); tNote = "（ミリ秒→秒）"; }
+      } else tNote = "（時:分:秒）";
+      tVals = tv;
+      assigned.push("時刻=" + colName(cTime) + tNote);
+    } else info.warnings.push("時刻の列が見つからないため、10Hz（0.1秒ごと）の記録と仮定しました。");
+
+    let speedScale = 1;
+    if (cSpeed >= 0){
+      if (/m\/s|mps/i.test(unitOf(cSpeed))){ speedScale = 3.6; assigned.push("速度=" + colName(cSpeed) + "（m/s→km/h）"); }
+      else if (/mph/i.test(unitOf(cSpeed))){ speedScale = 1.609344; assigned.push("速度=" + colName(cSpeed) + "（mph→km/h）"); }
+      else assigned.push("速度=" + colName(cSpeed));
+    }
+    if (cRpm >= 0) assigned.push("回転数=" + colName(cRpm));
+    if (cEgt >= 0) assigned.push("排気温度=" + colName(cEgt));
+    if (cWater >= 0) assigned.push("水温=" + colName(cWater));
+    if (hasGps) assigned.push("GPS位置=" + colName(cLat) + colName(cLon));
+
+    const temp = v => { const n = num(v); return (n === null || n <= 0 || n >= 999) ? null : n; };
+    const lapAgg = {}; const order = [];
+    let cur = cLap >= 0 ? null : (beacons ? 0 : 1), last = null, dupLap = 0, gi = 0, badGps = 0;
+    const beaconLap = t => { let k = 0; while (k < beacons.length && t >= beacons[k]) k++; return k; };
+    data.forEach((r, i) => {
+      const t = tVals ? tVals[i] : null;
+      if (cLap >= 0){ const n = lapNoOf(r); if (!isNaN(n)) cur = n; }
+      else if (beacons && t !== null) cur = beaconLap(t);
+      if (cur === null){ skipped++; return; }
+      const sp = cSpeed >= 0 ? num(r[cSpeed]) : null;
+      const rp = cRpm >= 0 ? num(r[cRpm]) : null;
+      const eg = cEgt >= 0 ? temp(r[cEgt]) : null;
+      const wa = cWater >= 0 ? temp(r[cWater]) : null;
+      let la = hasGps ? num(r[cLat]) : null, lo = hasGps ? num(r[cLon]) : null;
+      if (la === null || lo === null || la === 0 || lo === 0 || Math.abs(la) > 90 || Math.abs(lo) > 180){ if (la !== null && lo !== null && (Math.abs(la) > 90 || Math.abs(lo) > 180)) badGps++; la = lo = null; }
+      if (sp === null && rp === null && eg === null && wa === null && t === null){ skipped++; return; }
+      if (cur !== last && channels[cur]) dupLap++;
+      last = cur;
+      let b = channels[cur];
+      if (!b){ b = channels[cur] = { t: [], speed: [], rpm: [], egt: [], water: [] }; if (hasGps){ b.lat = []; b.lon = []; } order.push(cur); lapAgg[cur] = { tot: [], sec: cSec.map(() => []) }; }
+      b.t.push(tVals ? t : gi * 0.1); gi++;
+      b.speed.push(sp === null ? null : sp * speedScale); b.rpm.push(rp); b.egt.push(eg); b.water.push(wa);
+      if (hasGps){ b.lat.push(la); b.lon.push(lo); }
+      if (PT){ const v = PT.fn(r[cTotal]); if (v !== null && v > 0) lapAgg[cur].tot.push(v); }
+      PS.forEach((p, k) => { const v = p.fn(r[cSec[k]]); if (v !== null && v > 0) lapAgg[cur].sec[k].push(v); });
+    });
+    if (badGps) info.warnings.push(`緯度・経度の値が範囲外の行が${badGps}行あります（度以外の単位の可能性）。コース図には使っていません。`);
+    if (dupLap) info.warnings.push("同じラップ番号が離れた位置に再び出てきました（ラップ番号の振り直しなど）。ラップの区切りを確認してください。");
+
+    // 時刻の欠けを補う＋記録間隔
+    const allDiffs = [];
+    Object.values(channels).forEach(b => {
+      const t = b.t;
+      const firstKnown = t.findIndex(v => v !== null);
+      for (let i = 1; i < t.length && allDiffs.length < 5000; i++) if (t[i] !== null && t[i-1] !== null && t[i] > t[i-1]) allDiffs.push(t[i] - t[i-1]);
+      b._first = firstKnown;
+    });
+    const mdt = median(allDiffs) || 0.1;
+    hz = Math.round(1 / mdt);
+    Object.values(channels).forEach(b => {
+      const t = b.t;
+      if (b._first < 0){ for (let i = 0; i < t.length; i++) t[i] = i * mdt; }
+      else {
+        for (let i = b._first - 1; i >= 0; i--) t[i] = t[i+1] - mdt;
+        for (let i = 1; i < t.length; i++) if (t[i] === null) t[i] = t[i-1] + mdt;
+      }
+      delete b._first;
+    });
+
+    // ラップタイム
+    let derived = 0; const mismatch = [];
+    order.sort((a, b) => a - b).forEach((no, idx) => {
+      const b = channels[no];
+      const dur = b.t[b.t.length-1] - b.t[0] + mdt;
+      const agg = lapAgg[no];
+      let total = null, src = "";
+      if (beacons && no >= 1 && no <= beacons.length - 1) { total = beacons[no] - beacons[no-1]; src = "beacon"; }
+      else if (agg.tot.length) total = Math.max(...agg.tot);
+      if (total === null){ total = dur; derived++; src = "derived"; }
+      else if (src !== "beacon" && Math.abs(total - dur) > Math.max(0.5, total * 0.03)) mismatch.push(no);
+      laps.push({ lap: no, total, sectors: agg.sec.map(a => a.length ? Math.max(...a) : null), flag: "", src });
+    });
+    if (beacons){ assigned.push(`ラップ区切り=Beacon Markers（${beacons.length}個）`); info.lines.push("ラップタイムはビーコン通過時刻の差から計算しています。最初と最後の区間はアウト・インラップとして扱います。"); }
+    if (cLap < 0 && !beacons) info.warnings.push("ラップの区切りが見つからないため、全体を1ラップとして扱っています。ベスト比較やデルタは正しくありません。");
+    if (derived && !beacons) info.warnings.push(`ラップタイムの列が無いラップが${derived}周あり、チャンネルの時刻から計算しました（推定値）。`);
+    if (mismatch.length) info.warnings.push(`ラップタイムの列とチャンネルの時間が合わないラップがあります（Lap ${mismatch.slice(0, 8).join(", ")}${mismatch.length > 8 ? " ほか" : ""}）。ラップの区切りか時刻列の解釈を確認してください。`);
+    const vmax = maxOf([].concat(...Object.values(channels).map(b => b.speed)));
+    if (vmax !== null && vmax < 45 && speedScale === 1) info.warnings.push(`速度の最大値が ${vmax.toFixed(1)} と小さいため、単位が m/s の可能性があります。`);
+  }
+
+  // 自動の種別（アウト・イン・極端に遅い／短いラップ）
+  if (laps.length >= 3){
+    const med = median(laps.map(l => l.total));
+    laps.forEach((l, i) => {
+      const r = l.total / med;
+      let f = "";
+      if (i === 0 && (r > 1.03 || r < 0.85)) f = "out";
+      else if (i === laps.length - 1 && (r > 1.03 || r < 0.85)) f = "in";
+      else if (r > 1.2 || r < 0.85) f = "slow";
+      if (f){ l.flag = f; l.autoFlag = true; }
+    });
+  }
+
+  const delimName = { ",": "カンマ", ";": "セミコロン", "\t": "タブ" }[delim];
+  info.lines.unshift(
+    `区切り：${delimName}${decComma ? "（小数点はカンマ）" : ""} ／ 列名：${hi + 1}行目${unitsRow ? "（単位の行あり）" : ""}`,
+    isChannel ? `形式：チャンネルCSV（${data.length}行・${laps.length}ラップ・約${hz}Hz）` : `形式：ラップ一覧CSV（${laps.length}周）`,
+    "列の割り当て：" + (assigned.join(" ／ ") || "なし")
+  );
+  const unused = headers.filter((h, i) => !used.has(i) && h !== "");
+  if (unused.length) info.lines.push("使っていない列：" + unused.slice(0, 15).join("、") + (unused.length > 15 ? " ほか" : ""));
+  if (skipped) info.lines.push(`読み飛ばした行：${skipped}`);
+  if (!laps.length) return { error: "ラップを1周も読み取れませんでした" };
+  return { laps, channels: isChannel ? channels : {}, skipped, info };
+}
+
+function addParsed({ name, session, file, raw, enc, logger, parsed }){
+  const d = normalizeDataset({
+    id: uuid(), name, session, file, raw, rawEnc: enc, logger, color: nextColor(), created: Date.now() + datasets.length,
+    laps: parsed.laps, channels: parsed.channels, skipped: parsed.skipped,
+    parseInfo: { lines: [`文字コード：${enc}`].concat(parsed.info.lines), warnings: parsed.info.warnings },
+  });
+  datasets.push(d);
+  if (d.parseInfo.warnings.length) openState.add(d.id + ":parse");
+  markDirty(d);
+  return d;
+}
+async function readFiles(files){
+  const ses = $("impSession").value.trim();
+  const forced = $("impEnc").value;
+  const lg = $("impLogger").value;
+  const errors = [];
+  for (const f of [...files]){
+    try {
+      const { text, enc } = await decodeFile(f, forced);
+      const parsed = parseText(text);
+      if (parsed.error){ errors.push(`${f.name}：${parsed.error}`); continue; }
+      addParsed({ name: f.name.replace(/\.(csv|txt|tsv)$/i, ""), session: ses, file: f.name, raw: text, enc,
+        logger: lg === "auto" ? guessLogger(text) : lg, parsed });
+    } catch (e){ errors.push(`${f.name}：読み込みに失敗しました（${e && e.message || e}）`); }
+  }
+  if (errors.length) alert("読み込めなかったファイルがあります\n\n" + errors.join("\n"));
+  renderAll();
+}
+function reparse(d){
+  if (!d.raw) return;
+  const parsed = parseText(d.raw);
+  if (parsed.error){ alert("再解析できませんでした：" + parsed.error); return; }
+  const userFlags = {};
+  d.laps.forEach(l => { if (!l.autoFlag) userFlags[l.lap] = l.flag || ""; });
+  parsed.laps.forEach(l => { if (userFlags[l.lap] !== undefined){ l.flag = userFlags[l.lap]; l.autoFlag = false; } });
+  d.laps = parsed.laps; d.channels = parsed.channels; d.skipped = parsed.skipped;
+  d.parseInfo = { lines: [`文字コード：${d.rawEnc || "-"}`].concat(parsed.info.lines), warnings: parsed.info.warnings };
+  markDirty(d);
+  renderAll();
+}
+$("impFile").addEventListener("change", ev => { readFiles(ev.target.files); ev.target.value = ""; });
+const drop = $("drop");
+["dragover", "dragenter"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => readFiles(ev.dataTransfer.files));
+
+/* =========================================================
+   デモデータ（CSVを作って、実際の読み込み処理を通す）
+   ========================================================= */
+function demoCSV(base, drift, startT, logger){
+  const lines = [`${logger} demo export`, "Driver,Demo", "", "Lap,LapTime,S1,S2,S3,Time,Speed,RPM,EGT,Water,Lat,Lon"];
+  const lat0 = 36.5355, lon0 = 140.2295, R = 160;
+  let T = startT;
+  for (let lap = 1; lap <= 8; lap++){
+    let s1 = base[0] + Math.sin(lap * 1.7) * 0.35 + drift * lap * 0.04;
+    const s2 = base[1] + Math.cos(lap * 1.3) * 0.42 - drift * lap * 0.05;
+    const s3 = base[2] + Math.sin(lap * 0.9 + 2) * 0.3 + drift * lap * 0.03;
+    if (lap === 1) s1 += 6.5;
+    const total = s1 + s2 + s3;
+    const n = Math.round(total * 10);
+    const ms = v => Math.round(v * 1000);
+    for (let i = 0; i < n; i++){
+      const x = i / n;
+      const corner = Math.pow(Math.abs(Math.cos(x * Math.PI * 3)), 0.8);
+      const th = 2 * Math.PI * (x - 1 / 6), rr = R * (1 + 0.25 * Math.cos(3 * th)) + (lap % 3 - 1) * 0.8;
+      const lat = lat0 + rr * Math.sin(th) / 110540, lon = lon0 + rr * Math.cos(th) / (111320 * Math.cos(lat0 * Math.PI / 180));
+      const sp = (52 + 58 * corner + Math.sin(x * 20 + lap) * 1.2) * (base[0] + base[1] + base[2]) / total;
+      const rpm = Math.round(sp * 124 + Math.sin(x * 40) * 150);
+      const egt = Math.round(560 + sp * 1.25 + Math.sin(x * 22 + lap) * 6);
+      const water = (44 + lap * 1.6 + x * 1.1).toFixed(1);
+      lines.push([lap, ms(total), ms(s1), ms(s2), ms(s3), (T + i * 0.1).toFixed(2), sp.toFixed(1), rpm, egt, water, lat.toFixed(7), lon.toFixed(7)].join(","));
+    }
+    T += total;
+  }
+  return lines.join("\r\n");
+}
+function genDemo(){
+  const today = localDate();
+  const specs = [
+    { name:"ドライバーA", session:"午前フリー", logger:"Alfano", csv: demoCSV([14.62, 17.85, 15.94], 0.4, 12.3, "Alfano"),
+      meta:{ date:today, time:"10:00", circuit:"もてぎ", airTemp:"12", humidity:"55", pressure:"1002", gearF:"11", gearR:"80", jet:"158", tireBrand:"MOJO", tireType:"D5", tireHeats:"1", airFLc:"62", airFRc:"62", airRLc:"60", airRRc:"60" } },
+    { name:"ドライバーA", session:"午後フリー", logger:"Alfano", csv: demoCSV([14.55, 17.70, 15.88], -0.5, 40.8, "Alfano"),
+      meta:{ date:today, time:"14:00", circuit:"もてぎ", airTemp:"16", humidity:"45", pressure:"1000", gearF:"11", gearR:"81", jet:"156", tireBrand:"MOJO", tireType:"D5", tireHeats:"2", airFLc:"60", airFRc:"60", airRLc:"58", airRRc:"58" } },
+    { name:"ドライバーB", session:"午前フリー", logger:"Unipro", csv: demoCSV([14.81, 18.02, 16.10], 0.2, 5.0, "Unipro"),
+      meta:{ date:today, time:"10:30", circuit:"もてぎ", airTemp:"13", humidity:"52", pressure:"1002", gearF:"11", gearR:"80", jet:"158" } },
+  ];
+  specs.forEach(s => {
+    const parsed = parseText(s.csv);
+    if (parsed.error){ alert(parsed.error); return; }
+    const d = addParsed({ name: s.name, session: s.session, file: "デモ", raw: s.csv, enc: "UTF-8", logger: s.logger, parsed });
+    Object.assign(d.meta, s.meta);
+  });
+  renderAll();
+}
+$("btnDemo").addEventListener("click", genDemo);
+
+/* =========================================================
+   集計
+   ========================================================= */
+function validLaps(d){ return d.laps.filter(l => !l.flag && l.total !== null); }
+function bestLapOf(d){ let b = null; validLaps(d).forEach(l => { if (!b || l.total < b.total) b = l; }); return b; }
+function bestWithChannel(d){ let b = null; validLaps(d).forEach(l => { if (d.channels[l.lap] && (!b || l.total < b.total)) b = l; }); return b; }
+function nSectors(d){ return d.laps.reduce((a, l) => Math.max(a, l.sectors.length), 0); }
+function bestSectorsOf(d, n){
+  const out = [];
+  for (let s = 0; s < n; s++){ let m = null; validLaps(d).forEach(l => { const v = l.sectors[s]; if (v !== undefined && v !== null && (m === null || v < m)) m = v; }); out.push(m); }
+  return out;
+}
+function lapStats(d){
+  const valid = validLaps(d);
+  if (!valid.length) return null;
+  const totals = valid.map(l => l.total).sort((a, b) => a - b);
+  const top3 = totals.slice(0, 3);
+  const mean = totals.reduce((a, v) => a + v, 0) / totals.length;
+  const sd = totals.length > 1 ? Math.sqrt(totals.reduce((a, v) => a + (v - mean) ** 2, 0) / (totals.length - 1)) : 0;
+  const byNo = {}; valid.forEach(l => byNo[l.lap] = l);
+  let run = null;
+  valid.forEach(l => { const a = byNo[l.lap + 1], b = byNo[l.lap + 2]; if (a && b){ const s = (l.total + a.total + b.total) / 3; if (run === null || s < run) run = s; } });
+  return { n: valid.length, top3: top3.reduce((a, v) => a + v, 0) / top3.length, top3n: top3.length, sd, run };
+}
+function rpmSpeedRatio(ch){
+  if (!ch || !hasVals(ch.rpm) || !hasVals(ch.speed)) return null;
+  const r = [];
+  for (let i = 0; i < ch.speed.length; i++){ const v = ch.speed[i], n = ch.rpm[i]; if (v !== null && n !== null && v > 30 && n > 0) r.push(n / v); }
+  return median(r);
+}
+function airDensity(m){
+  const T = parseFloat(m.airTemp), RH = parseFloat(m.humidity), p = parseFloat(m.pressure);
+  if (!isFinite(T) || !isFinite(RH) || !isFinite(p)) return null;
+  const es = 6.112 * Math.exp(17.67 * T / (T + 243.5));
+  const pv = RH / 100 * es, pd = p - pv;
+  return (pd * 100) / (287.05 * (T + 273.15)) + (pv * 100) / (461.5 * (T + 273.15));
+}
+// 「前回」＝同じドライバー名の中で、日付・時刻が1つ前のセッション
+function orderCmp(a, b){
+  const ka = a.meta.date ? a.meta.date + "T" + (a.meta.time || "00:00") : "";
+  const kb = b.meta.date ? b.meta.date + "T" + (b.meta.time || "00:00") : "";
+  if (ka && kb && ka !== kb) return ka < kb ? -1 : 1;
+  return (a.created || 0) - (b.created || 0);
+}
+function prevOf(d){
+  const name = (d.name || "").trim();
+  if (!name) return null;
+  let best = null;
+  datasets.forEach(x => {
+    if (x === d || (x.name || "").trim() !== name) return;
+    if (orderCmp(x, d) >= 0) return;
+    if (!best || orderCmp(x, best) > 0) best = x;
+  });
+  return best;
+}
+
+/* =========================================================
+   描画：データセット
+   ========================================================= */
+const DIFFKEYS = [["className","クラス"],["engine","エンジン"],["frame","フレーム"],["gearF","スプロケ前"],["gearR","スプロケ後"],["jet","ジェット"],
+  ["tireBrand","タイヤメーカー"],["tireType","タイヤ種類"],["tireHeats","タイヤ使用ヒート"],
+  ["airFLc","エア圧 左前C"],["airFRc","エア圧 右前C"],["airRLc","エア圧 左後C"],["airRRc","エア圧 右後C"],
+  ["airFLh","エア圧 左前H"],["airFRh","エア圧 右前H"],["airRLh","エア圧 左後H"],["airRRh","エア圧 右後H"],["memo","メモ"]];
+function opt(list, cur, placeholder){
+  const items = ["", ...list];
+  if (cur && !list.includes(cur)) items.push(cur);
+  return items.map(v => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(v || placeholder)}</option>`).join("");
+}
+function fld(label, k, m, extra = ""){ return `<label>${label}<input type="text" data-k="${k}" value="${esc(m[k])}" ${extra}></label>`; }
+function cardSummary(d){
+  const b = bestLapOf(d);
+  return [d.file, `${d.laps.length}周`, Object.keys(d.channels).length ? `チャンネル ${Object.keys(d.channels).length}ラップ` : "チャンネルなし", `ベスト ${b ? fmt(b.total) : "-"}`]
+    .filter(Boolean).map(esc).join(" ／ ");
+}
+function renderDsGrid(){
+  const g = $("dsGrid");
+  if (!datasets.length){ g.innerHTML = `<p class="empty">まだデータがありません。CSVを読み込むか「デモデータで試す」を押してください。</p>`; return; }
+  g.innerHTML = datasets.map(d => {
+    const m = d.meta, pi = d.parseInfo;
+    const isOpen = k => openState.has(d.id + ":" + k) ? "open" : "";
+    const N = 'inputmode="decimal"';
+    const circNames = settings.circuits.map(c => c.name);
+    return `<div class="ds" data-id="${esc(d.id)}">
+      <div class="dshead"><span class="dot" style="background:${esc(d.color)}"></span>
+        <input type="text" class="dsName" value="${esc(d.name)}" placeholder="ドライバー名">
+        <button class="danger mini" data-act="del">削除</button></div>
+      <div class="dsrow2"><input type="text" class="dsSession" value="${esc(d.session)}" placeholder="セッション名（例：予選）">
+        <select class="dsLogger" title="ロガー">${opt(LOGGERS, d.logger, "ロガー未選択")}</select></div>
+      <div class="sub small meta-line dsSummary">${cardSummary(d)}</div>
+      <details data-sec="parse" ${isOpen("parse")}>
+        <summary>読み込み結果${pi.warnings.length ? ` <span class="warn small">（確認事項 ${pi.warnings.length}件）</span>` : ""}</summary>
+        <ul class="parse-lines">${pi.lines.map(t => `<li>${esc(t)}</li>`).join("")}${pi.warnings.map(t => `<li class="w">⚠ ${esc(t)}</li>`).join("")}</ul>
+        ${d.raw ? `<div style="margin-top:8px"><button class="secondary mini" data-act="reparse">元のCSVから読み直す</button></div>` : ""}
+      </details>
+      <details data-sec="meta" ${isOpen("meta")}>
+        <summary>コンディション・セット記録</summary>
+        <div class="grp">コンディション</div>
+        <div class="form">
+          <label>日付<input type="date" data-k="date" value="${esc(m.date)}"></label>
+          <label>時刻<input type="time" data-k="time" value="${esc(m.time)}"></label>
+          <label>サーキット<select data-k="circuit">${opt(circNames, m.circuit, "選択")}</select></label>
+          <label>天気<select data-k="weather">${opt(WEATHERS, m.weather, "選択")}</select></label>
+          ${fld("気温 ℃", "airTemp", m, N)}${fld("湿度 %", "humidity", m, N)}${fld("気圧 hPa（現地）", "pressure", m, N)}${fld("路面温度 ℃", "trackTemp", m, N)}
+          <label>路面<select data-k="surface">${opt(["ドライ","ウェット","ハーフ"], m.surface, "選択")}</select></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button class="secondary mini" data-act="fetch">天気を取得</button><span class="sub small mMsg">${esc(m.weatherNote)}</span></div>
+        <div class="derived dRho"></div>
+        <div class="grp">セッション</div>
+        <div class="form">
+          ${fld("イベント", "event", m, 'placeholder="例：もてぎ Rd.6"')}
+          <label>種別<select data-k="stype">${opt(["練習","予選","ヒート","決勝","テスト"], m.stype, "選択")}</select></label>
+          ${fld("クラス", "className", m, 'list="dlClass"')}
+        </div>
+        <div class="grp">車両・セット</div>
+        <div class="form">
+          ${fld("エンジン", "engine", m, 'list="dlEngine"')}${fld("フレーム", "frame", m, 'list="dlFrame"')}
+          ${fld("スプロケ 前", "gearF", m, N)}${fld("スプロケ 後", "gearR", m, N)}${fld("ジェット", "jet", m)}
+        </div>
+        <div class="grp">タイヤ</div>
+        <div class="form">
+          ${fld("メーカー", "tireBrand", m, 'list="dlTireBrand"')}${fld("種類", "tireType", m, 'list="dlTireType"')}${fld("使用ヒート数", "tireHeats", m, N)}
+        </div>
+        <div class="press">
+          <span></span><span>コールド kPa</span><span>ホット kPa</span>
+          ${[["FL","左前"],["FR","右前"],["RL","左後"],["RR","右後"]].map(([k, t]) =>
+            `<span>${t}</span><input type="text" data-k="air${k}c" value="${esc(m["air"+k+"c"])}" ${N}><input type="text" data-k="air${k}h" value="${esc(m["air"+k+"h"])}" ${N}>`).join("")}
+        </div>
+        <div class="grp">メモ</div>
+        <textarea data-k="memo" rows="3" placeholder="例：車高 後+2mm、アクスル M→H">${esc(m.memo)}</textarea>
+        <div class="derived dDiff"></div>
+      </details>
+    </div>`;
+  }).join("");
+  updateDerived();
+}
+function updateDerived(){
+  document.querySelectorAll("#dsGrid .ds").forEach(card => {
+    const d = byId(card.dataset.id); if (!d) return;
+    const m = d.meta, p = prevOf(d);
+    const rho = airDensity(m), prho = p ? airDensity(p.meta) : null;
+    let rt = "";
+    if (rho !== null){
+      rt = `空気密度 <b>${rho.toFixed(3)}</b> kg/m³（標準大気比 ${(rho / 1.225 * 100).toFixed(1)}%）`;
+      if (prho !== null){ const df = rho - prho; rt += ` ／ 前回（${esc(p.session || "無題")}）比 <b>${df >= 0 ? "+" : "−"}${Math.abs(df).toFixed(3)}</b>（${df >= 0 ? "+" : "−"}${Math.abs(df / prho * 100).toFixed(1)}%）`; }
+    } else rt = "気温・湿度・気圧を入れると空気密度を計算します。";
+    card.querySelector(".dRho").innerHTML = rt;
+    let dt = "";
+    if (p){
+      const diffs = DIFFKEYS.filter(([k]) => String(m[k] || "") !== String(p.meta[k] || ""))
+        .map(([k, t]) => `${esc(t)}：${esc(p.meta[k] || "—")} → <b>${esc(m[k] || "—")}</b>`);
+      dt = `前回（${esc(p.session || "無題")}）からの変更点：` + (diffs.length ? diffs.join(" ／ ") : "なし");
+    } else dt = (d.name || "").trim() ? "同じドライバー名の前のセッションがありません。" : "";
+    card.querySelector(".dDiff").innerHTML = dt;
+    card.querySelector(".dsSummary").innerHTML = cardSummary(d);
+  });
+}
+
+const grid = $("dsGrid");
+grid.addEventListener("input", e => {
+  const card = e.target.closest(".ds"); if (!card) return;
+  const d = byId(card.dataset.id); if (!d) return;
+  const t = e.target;
+  if (t.classList.contains("dsName")){ d.name = t.value; markDirty(d); renderAnalysis(); updateDerived(); }
+  else if (t.classList.contains("dsSession")){ d.session = t.value; markDirty(d); renderAnalysis(); updateDerived(); }
+  else if (t.dataset.k && t.tagName !== "SELECT"){ d.meta[t.dataset.k] = t.value; markDirty(d); updateDerived(); }
+});
+grid.addEventListener("change", e => {
+  const card = e.target.closest(".ds"); if (!card) return;
+  const d = byId(card.dataset.id); if (!d) return;
+  const t = e.target;
+  if (t.classList.contains("dsLogger")){ d.logger = t.value; markDirty(d); }
+  else if (t.tagName === "SELECT" && t.dataset.k){ d.meta[t.dataset.k] = t.value; markDirty(d); updateDerived(); }
+});
+grid.addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-act]"); if (!btn) return;
+  const card = btn.closest(".ds"); const d = card && byId(card.dataset.id); if (!d) return;
+  const act = btn.dataset.act;
+  if (act === "del"){
+    if (!confirm(`「${dsLabel(d)}」を削除します。よろしいですか？`)) return;
+    await saveUndo(`「${dsLabel(d)}」の削除`);
+    datasets = datasets.filter(x => x !== d);
+    dirty.delete(d.id);
+    try { await idbDel([d.id]); } catch (err){ setSaveState("削除の保存に失敗しました", true); }
+    renderAll();
+  } else if (act === "fetch") fetchWeather(d, card);
+  else if (act === "reparse"){ if (confirm("元のCSVから読み直します。手動で付けたラップの種別は残ります。よろしいですか？")) reparse(d); }
+});
+grid.addEventListener("toggle", e => {
+  const det = e.target; if (!det.matches || !det.matches("details[data-sec]")) return;
+  const card = det.closest(".ds"); if (!card) return;
+  const key = card.dataset.id + ":" + det.dataset.sec;
+  if (det.open) openState.add(key); else openState.delete(key);
+}, true);
+
+/* =========================================================
+   天気（Open-Meteo）
+   ========================================================= */
+function wmoText(c){
+  if (c === null || c === undefined) return "";
+  if (c <= 1) return "晴れ";
+  if (c <= 3) return "曇り";
+  if (c === 45 || c === 48) return "霧";
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "雨";
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "雪";
+  if (c >= 95) return "雷雨";
+  return "";
+}
+async function fetchWeather(d, card){
+  const m = d.meta, msg = card.querySelector(".mMsg");
+  const setMsg = t => { msg.textContent = t; };
+  const c = settings.circuits.find(x => x.name === m.circuit);
+  if (!c){ setMsg("サーキットを選んでください（一覧に無いときは下の「サーキット設定」で追加）"); return; }
+  const date = m.date || localDate();
+  let hour = 12, note = "";
+  if (m.time) hour = Math.min(23, Math.max(0, parseInt(m.time.split(":")[0], 10) || 0));
+  else note = "（時刻が未入力のため12時の値）";
+  const diffDays = Math.round((Date.parse(localDate()) - Date.parse(date)) / 86400000);
+  if (diffDays < -15){ setMsg("16日以上先の日付は取得できません"); return; }
+  setMsg("取得中…");
+  const q = `latitude=${c.lat}&longitude=${c.lon}&hourly=temperature_2m,relative_humidity_2m,surface_pressure,weather_code&timezone=auto&start_date=${date}&end_date=${date}`;
+  const urls = [];
+  if (diffDays <= 85) urls.push("https://api.open-meteo.com/v1/forecast?" + q);
+  if (diffDays >= 2) urls.push("https://archive-api.open-meteo.com/v1/archive?" + q);
+  let row = null, netErr = false;
+  for (const u of urls){
+    try {
+      const r = await fetch(u);
+      if (!r.ok) continue;
+      const j = await r.json();
+      const h = j && j.hourly; if (!h || !h.time) continue;
+      let idx = h.time.indexOf(`${date}T${pad2(hour)}:00`);
+      if (idx < 0) idx = Math.min(hour, h.time.length - 1);
+      if (h.temperature_2m[idx] === null || h.surface_pressure[idx] === null) continue;
+      row = { t: h.temperature_2m[idx], rh: h.relative_humidity_2m[idx], p: h.surface_pressure[idx], w: h.weather_code[idx] };
+      break;
+    } catch (e){ netErr = true; }
+  }
+  if (!row){
+    m.weatherNote = netErr ? "未取得：通信できませんでした（オフラインの可能性）。電波のある所でもう一度押してください" : "未取得：この日付・時刻のデータがありませんでした";
+    setMsg(m.weatherNote); markDirty(d); return;
+  }
+  m.airTemp = String(Math.round(row.t * 10) / 10);
+  m.humidity = String(Math.round(row.rh));
+  m.pressure = String(Math.round(row.p * 10) / 10);
+  if (wmoText(row.w)) m.weather = wmoText(row.w);
+  if (!m.date) m.date = date;
+  m.weatherNote = `Open-Meteo ${date} ${pad2(hour)}時の値${note}。現地で測った値があれば上書きしてください`;
+  ["airTemp", "humidity", "pressure", "weather", "date"].forEach(k => { const el = card.querySelector(`[data-k="${k}"]`); if (el) el.value = m[k]; });
+  setMsg(m.weatherNote);
+  markDirty(d); updateDerived();
+}
+
+/* =========================================================
+   描画：ベスト比較・ラップ
+   ========================================================= */
+function renderBest(){
+  const w = $("bestWrap");
+  if (!datasets.length){ w.innerHTML = '<p class="empty">データがありません。</p>'; return; }
+  const n = Math.max(0, ...datasets.map(nSectors));
+  const bests = datasets.map(bestLapOf);
+  const topBest = Math.min(...bests.map(b => b ? b.total : Infinity));
+  const bss = datasets.map(d => bestSectorsOf(d, n));
+  const allBestSec = [];
+  for (let s = 0; s < n; s++) allBestSec.push(Math.min(...bss.map(bs => bs[s] === null ? Infinity : bs[s])));
+  let html = "<table><tr><th class='lbl'>データセット</th><th class='lbl'>ロガー</th><th>ベストラップ</th><th>差</th>";
+  for (let s = 0; s < n; s++) html += `<th>S${s + 1}</th>`;
+  html += "<th>理論ベスト</th></tr>";
+  datasets.forEach((d, i) => {
+    const b = bests[i], bs = bss[i];
+    const theo = n > 0 && bs.every(v => v !== null) ? bs.reduce((a, v) => a + v, 0) : null;
+    html += `<tr><td class="lbl"><span class="dot" style="background:${esc(d.color)}"></span> ${esc(dsLabel(d))}</td><td class="lbl sub">${esc(d.logger || "-")}</td>`;
+    html += `<td class="${b && b.total === topBest ? "win" : ""}">${b ? fmt(b.total) : "-"}</td><td class="gap">${b ? fmtGap(b.total - topBest) : "-"}</td>`;
+    for (let s = 0; s < n; s++) html += `<td class="${bs[s] !== null && bs[s] === allBestSec[s] ? "win" : ""}">${fmt(bs[s])}</td>`;
+    html += `<td>${fmt(theo)}</td></tr>`;
+  });
+  w.innerHTML = html + "</table>";
+}
+const FLAGS = [["", "通常"], ["out", "アウト"], ["in", "イン"], ["traffic", "黄旗・渋滞"], ["slow", "除外"]];
+function renderLaps(){
+  const sel = $("selDsLaps"), cur = sel.value;
+  sel.innerHTML = datasets.map(d => `<option value="${esc(d.id)}">${esc(dsLabel(d))}</option>`).join("");
+  if (datasets.some(d => d.id === cur)) sel.value = cur;
+  const d = byId(sel.value) || datasets[0];
+  const w = $("lapsWrap");
+  if (!d){ w.innerHTML = '<p class="empty">データがありません。</p>'; $("lapStats").innerHTML = ""; return; }
+  const st = lapStats(d);
+  $("lapStats").innerHTML = st ? `<div class="stats">
+      <div class="stat"><div class="k">有効ラップ</div><div class="v">${st.n}周</div></div>
+      <div class="stat"><div class="k">上位${st.top3n}周平均</div><div class="v">${fmt(st.top3)}</div></div>
+      <div class="stat"><div class="k">ばらつき（標準偏差）</div><div class="v">${st.sd.toFixed(3)}秒</div></div>
+      <div class="stat"><div class="k">連続3周ベスト平均</div><div class="v">${st.run !== null ? fmt(st.run) : "-"}</div></div></div>` : "";
+  const b = bestLapOf(d), n = nSectors(d), hasChan = Object.keys(d.channels).length > 0;
+  let html = "<table><tr><th>Lap</th><th>タイム</th><th>ベスト差</th>";
+  for (let s = 0; s < n; s++) html += `<th>S${s + 1}</th>`;
+  if (hasChan) html += "<th>最高速度</th><th>最高回転</th><th>最低回転</th><th>回転/速度</th>";
+  html += "<th class='lbl'>種別</th></tr>";
+  d.laps.forEach(l => {
+    const ch = d.channels[l.lap];
+    const cls = ["clickable"]; if (b && l === b) cls.push("best"); if (l.flag) cls.push("excluded");
+    html += `<tr class="${cls.join(" ")}" data-lap="${l.lap}"><td>${l.lap}</td><td>${fmt(l.total)}${l.src === "derived" ? '<span class="badge">推定</span>' : ""}</td><td class="gap">${b && !l.flag ? fmtGap(l.total - b.total) : "-"}</td>`;
+    for (let s = 0; s < n; s++) html += `<td>${fmt(l.sectors[s])}</td>`;
+    if (hasChan){
+      const mxS = ch ? maxOf(ch.speed) : null, mxR = ch ? maxOf(ch.rpm) : null, mnR = ch ? minOf(ch.rpm) : null, ratio = rpmSpeedRatio(ch);
+      html += `<td>${mxS !== null ? mxS.toFixed(1) : "-"}</td><td>${mxR !== null ? Math.round(mxR).toLocaleString() : "-"}</td><td>${mnR !== null ? Math.round(mnR).toLocaleString() : "-"}</td><td>${ratio !== null ? ratio.toFixed(1) : "-"}</td>`;
+    }
+    html += `<td class="lbl"><select class="lapFlag" data-lap="${l.lap}">${FLAGS.map(([v, t]) => `<option value="${v}" ${(l.flag || "") === v ? "selected" : ""}>${t}</option>`).join("")}</select>${l.autoFlag && l.flag ? '<span class="badge">自動</span>' : ""}</td></tr>`;
+  });
+  w.innerHTML = html + "</table>";
+  w.dataset.ds = d.id;
+}
+$("selDsLaps").addEventListener("change", renderLaps);
+$("lapsWrap").addEventListener("click", e => {
+  if (e.target.closest("select")) return;
+  const tr = e.target.closest("tr.clickable"); if (!tr) return;
+  const d = byId($("lapsWrap").dataset.ds); if (!d) return;
+  const lap = Number(tr.dataset.lap);
+  if (!d.channels[lap]){ alert("このラップにはチャンネルデータがありません"); return; }
+  setMode("lap", false);
+  $("selDsLapMode").value = d.id;
+  fillLapAB();
+  const bl = bestWithChannel(d);
+  if (bl && bl.lap !== lap) $("selLapA").value = String(bl.lap);
+  $("selLapB").value = String(lap);
+  cursorFrac = null;
+  renderChart();
+  $("chart").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+$("lapsWrap").addEventListener("change", e => {
+  const s = e.target.closest(".lapFlag"); if (!s) return;
+  const d = byId($("lapsWrap").dataset.ds); if (!d) return;
+  const l = d.laps.find(x => String(x.lap) === s.dataset.lap); if (!l) return;
+  l.flag = s.value; l.autoFlag = false;
+  markDirty(d); renderAnalysis(); updateDerived();
+});
+
+/* =========================================================
+   グラフ
+   ========================================================= */
+function setMode(m, render = true){
+  chartMode = m;
+  $("modeDs").classList.toggle("on", m === "ds");
+  $("modeLap").classList.toggle("on", m === "lap");
+  $("dsModeCtl").hidden = m !== "ds";
+  $("lapModeCtl").hidden = m !== "lap";
+  cursorFrac = null;
+  if (render) renderChart();
+}
+$("modeDs").addEventListener("click", () => setMode("ds"));
+$("modeLap").addEventListener("click", () => setMode("lap"));
+$("selLapSel").addEventListener("change", e => { $("lapNumWrap").hidden = e.target.value !== "num"; renderChart(); });
+$("lapNum").addEventListener("input", () => renderChart());
+$("selDeltaRef").addEventListener("change", () => renderChart());
+["chDelta", "chSpeed", "chRpm", "chEgt", "chWater"].forEach(id => $(id).addEventListener("change", () => renderChart()));
+$("selDsLapMode").addEventListener("change", () => { fillLapAB(); renderChart(); });
+$("selLapA").addEventListener("change", () => renderChart());
+$("selLapB").addEventListener("change", () => renderChart());
+
+function fillChartSelects(){
+  const sel = $("selDsLapMode"), cur = sel.value;
+  const withCh = datasets.filter(d => Object.keys(d.channels).length);
+  sel.innerHTML = withCh.map(d => `<option value="${esc(d.id)}">${esc(dsLabel(d))}</option>`).join("");
+  if (withCh.some(d => d.id === cur)) sel.value = cur;
+  fillLapAB();
+}
+function fillLapAB(){
+  const d = byId($("selDsLapMode").value);
+  const nos = d ? Object.keys(d.channels).map(Number).sort((a, b) => a - b) : [];
+  const label = no => { const l = d.laps.find(x => x.lap === no); return `Lap ${no}` + (l ? "　" + fmt(l.total) + (l.flag ? "（除外）" : "") : ""); };
+  const opts = nos.map(n => `<option value="${n}">${esc(label(n))}</option>`).join("");
+  const a = $("selLapA"), b = $("selLapB");
+  const ca = a.value, cb = b.value;
+  a.innerHTML = opts; b.innerHTML = opts;
+  if (ca !== "" && nos.includes(Number(ca))) a.value = ca;
+  else { const bl = d && bestWithChannel(d); if (bl) a.value = String(bl.lap); }
+  if (cb !== "" && nos.includes(Number(cb))) b.value = cb;
+  if (nos.length > 1 && a.value === b.value) b.value = String(nos.find(n => String(n) !== a.value));
+}
+function seriesForChart(){
+  const out = [];
+  let ref = 0;
+  if (chartMode === "ds"){
+    const mode = $("selLapSel").value, num = parseInt($("lapNum").value, 10);
+    datasets.forEach(d => {
+      let no = null;
+      if (mode === "best"){
+        const b = bestWithChannel(d);
+        if (b) no = b.lap;
+        else { const ks = Object.keys(d.channels).map(Number).sort((a, b) => a - b); if (ks.length) no = ks[0]; }
+      } else if (!isNaN(num) && d.channels[num]) no = num;
+      if (no !== null){
+        const l = d.laps.find(x => x.lap === no);
+        out.push({ id: d.id, label: `${dsLabel(d)}　Lap${no}`, color: d.color, data: d.channels[no], total: l ? l.total : null });
+      }
+    });
+    const rs = $("selDeltaRef"), cur = rs.value;
+    rs.innerHTML = out.map(s => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("");
+    if (out.some(s => s.id === cur)) rs.value = cur;
+    ref = Math.max(0, out.findIndex(s => s.id === rs.value));
+  } else {
+    const d = byId($("selDsLapMode").value);
+    if (d){
+      const la = Number($("selLapA").value), lb = Number($("selLapB").value);
+      const tot = no => { const l = d.laps.find(x => x.lap === no); return l ? l.total : null; };
+      if ($("selLapA").value !== "" && d.channels[la]) out.push({ id: d.id + ":" + la, label: `Lap${la}（基準）`, color: "#0071e3", data: d.channels[la], total: tot(la) });
+      if ($("selLapB").value !== "" && d.channels[lb] && lb !== la) out.push({ id: d.id + ":" + lb, label: `Lap${lb}`, color: "#ff3b30", data: d.channels[lb], total: tot(lb) });
+      renderLapDiff(d, la, lb);
+    } else $("lapDiff").innerHTML = "";
+  }
+  if (chartMode === "ds") $("lapDiff").innerHTML = "";
+  return { series: out, ref };
+}
+function renderLapDiff(d, la, lb){
+  const w = $("lapDiff");
+  const A = d.laps.find(l => l.lap === la), B = d.laps.find(l => l.lap === lb);
+  if (!A || !B || la === lb){ w.innerHTML = ""; return; }
+  const n = Math.max(A.sectors.length, B.sectors.length);
+  let html = `Lap${lb} − Lap${la}：合計 <b>${fmtGap(B.total - A.total)}</b>`;
+  for (let s = 0; s < n; s++) if (A.sectors[s] != null && B.sectors[s] != null) html += ` ／ S${s + 1} <b>${fmtGap(B.sectors[s] - A.sectors[s])}</b>`;
+  w.innerHTML = html;
+}
+
+// 距離（速度の積算）を周長で 0〜1 にそろえる。時刻は各ラップの開始を 0 にする。
+const distCache = new WeakMap();
+function lapDist(data, total){
+  if (distCache.has(data)) return distCache.get(data);
+  let res = null;
+  const t = data.t, sp = data.speed;
+  if (t && t.length > 5 && hasVals(sp)){
+    let lastV = sp.find(v => v !== null);
+    const v = sp.map(x => { if (x !== null) lastV = x; return lastV; });
+    const d = [0], tt = [0];
+    for (let i = 1; i < t.length; i++){
+      d.push(d[i-1] + ((v[i] + v[i-1]) / 2 / 3.6) * Math.max(0, t[i] - t[i-1]));
+      tt.push(t[i] - t[0]);
+    }
+    // ラップの終点をラップタイムに合わせる（最後のサンプルからラップ終了までの隙間を埋める）
+    const tl = tt[tt.length - 1];
+    if (total > 0 && Math.abs(total - tl) < Math.max(1.5, total * 0.05)){
+      if (total > tl){ d.push(d[d.length - 1] + v[v.length - 1] / 3.6 * (total - tl)); tt.push(total); }
+      else { const k = total / tl; for (let i = 0; i < tt.length; i++) tt[i] *= k; }
+    }
+    const L = d[d.length - 1];
+    if (L > 50) res = { f: d.map(x => x / L), t: tt, L };
+  }
+  distCache.set(data, res);
+  return res;
+}
+function timeFrac(t){
+  const t0 = t[0], t1 = t[t.length - 1];
+  const span = (t1 - t0) || 1;
+  return t.map(x => (x - t0) / span);
+}
+function lowerIdx(f, x){ let lo = 0, hi = f.length - 1; while (lo < hi){ const mid = (lo + hi) >> 1; if (f[mid] < x) lo = mid + 1; else hi = mid; } return lo; }
+function timeAt(frac, D){
+  const f = D.f, t = D.t;
+  if (frac <= 0) return 0;
+  if (frac >= 1) return t[t.length - 1];
+  const i = lowerIdx(f, frac);
+  if (i === 0) return t[0];
+  const k = (frac - f[i-1]) / ((f[i] - f[i-1]) || 1);
+  return t[i-1] + k * (t[i] - t[i-1]);
+}
+function valueAt(fx, arr, frac){
+  if (!arr) return null;
+  let i = lowerIdx(fx, frac);
+  if (i > 0 && Math.abs(fx[i-1] - frac) < Math.abs(fx[i] - frac)) i--;
+  for (let k = 0; k < 6; k++){ if (arr[i + k] != null) return arr[i + k]; if (arr[i - k] != null) return arr[i - k]; }
+  return null;
+}
+// 速度の谷（コーナー）を検出する。fx：横軸（0〜1）、speed：速度
+const GN = 1000;
+function gridOf(fx, arr){
+  const g = [];
+  for (let i = 0; i <= GN; i++) g.push(valueAt(fx, arr, i / GN));
+  return g;
+}
+const cornerCache = new WeakMap();
+function detectCorners(data, fx){
+  if (cornerCache.has(data)) return cornerCache.get(data);
+  const s = gridOf(fx, data.speed);
+  const sm = s.map((_, i) => { let a = 0, c = 0; for (let k = -5; k <= 5; k++){ const v = s[i + k]; if (v != null){ a += v; c++; } } return c ? a / c : null; });
+  const out = [], W = 15, P = 120;
+  for (let i = W; i <= GN - W; i++){
+    const v = sm[i]; if (v === null) continue;
+    let isMin = true;
+    for (let k = -W; k <= W; k++){ const u = sm[i + k]; if (u != null && u < v){ isMin = false; break; } }
+    if (!isMin) continue;
+    let lm = -Infinity, rm = -Infinity;
+    for (let k = Math.max(0, i - P); k < i; k++) if (sm[k] != null && sm[k] > lm) lm = sm[k];
+    for (let k = i + 1; k <= Math.min(GN, i + P); k++) if (sm[k] != null && sm[k] > rm) rm = sm[k];
+    if (Math.min(lm, rm) - v < 6) continue;
+    const prev = out[out.length - 1];
+    if (prev && i / GN - prev.frac < 0.03){ if (v < prev.v) Object.assign(prev, { frac: i / GN, v }); continue; }
+    out.push({ frac: i / GN, v });
+  }
+  out.forEach((c, i) => c.name = "C" + (i + 1));
+  cornerCache.set(data, out);
+  return out;
+}
+function minNear(fx, arr, frac, w = 0.04){
+  let m = null;
+  const a = Math.max(0, Math.floor((frac - w) * GN)), b = Math.min(GN, Math.ceil((frac + w) * GN));
+  for (let i = a; i <= b; i++){ const v = valueAt(fx, arr, i / GN); if (v !== null && (m === null || v < m)) m = v; }
+  return m;
+}
+const CH = [
+  { key: "speed", cb: "chSpeed", label: "速度", unit: "km/h", f: v => v.toFixed(1) },
+  { key: "rpm", cb: "chRpm", label: "回転数", unit: "rpm", f: v => Math.round(v).toLocaleString() },
+  { key: "egt", cb: "chEgt", label: "排気温度", unit: "℃", f: v => Math.round(v) },
+  { key: "water", cb: "chWater", label: "水温", unit: "℃", f: v => v.toFixed(1) },
+];
+const DN = 500;
+function renderChart(){
+  const cv = $("chart"), ctx = cv.getContext("2d");
+  const { series, ref } = seriesForChart();
+  $("legend").innerHTML = series.map((s, i) => `<span><span class="dot" style="background:${esc(s.color)}"></span>${esc(s.label)}${i === ref && series.length > 1 ? '<span class="badge">基準</span>' : ""}</span>`).join("");
+  const chans = CH.filter(c => $(c.cb).checked && series.some(s => hasVals(s.data[c.key])));
+  const dists = series.map(s => lapDist(s.data, s.total));
+  const useDist = series.length > 0 && dists.every(Boolean);
+  const xs = series.map((s, i) => useDist ? dists[i].f : timeFrac(s.data.t));
+  const deltas = [];
+  if (useDist && series.length >= 2 && $("chDelta").checked){
+    const R = dists[ref];
+    series.forEach((s, i) => {
+      if (i === ref) return;
+      const ys = [];
+      for (let k = 0; k <= DN; k++) ys.push(timeAt(k / DN, dists[i]) - timeAt(k / DN, R));
+      deltas.push({ s, ys });
+    });
+  }
+  $("deltaSum").innerHTML = deltas.length
+    ? `デルタ（基準：${esc(series[ref].label)}）：` + deltas.map(dl => `<span style="color:${esc(dl.s.color)}">●</span> ${esc(dl.s.label)} <b>${fmtGap(dl.ys[DN])}秒</b>`).join("　")
+    : (series.length >= 2 && !useDist ? "速度データが無いため、デルタは表示できません。" : "");
+
+  const box = cv.parentElement;
+  const W = Math.max(box.clientWidth || 900, 760);
+  const panels = [];
+  if (deltas.length) panels.push({ kind: "delta", h: 130 });
+  chans.forEach(c => panels.push({ kind: "chan", c, h: 140 }));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (!series.length || !panels.length){
+    const H = 90;
+    cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#86868b"; ctx.font = "14px -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif";
+    ctx.fillText(series.length ? "表示するチャンネルを選んでください。" : "グラフにできるチャンネルデータがありません（時系列のCSVを読み込むと表示されます）。", 16, 48);
+    chartState = null; $("readout").innerHTML = ""; renderMapAndCorners(series, [], 0, [], false); return;
+  }
+  const corners = useDist ? detectCorners(series[ref].data, xs[ref]) : [];
+  const padL = 58, padR = 16, top = corners.length ? 24 : 8, gap = 18, axisH = 26;
+  const H = top + panels.reduce((a, p) => a + p.h, 0) + gap * (panels.length - 1) + axisH;
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  const plotW = W - padL - padR;
+  const X = f => padL + f * plotW;
+  const font = (sz, w = 400) => `${w} ${sz}px -apple-system, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', sans-serif`;
+  let y = top;
+  panels.forEach(p => {
+    const y0 = y, ph = p.h; p.y0 = y0; y += ph + gap;
+    // 枠とグリッド
+    ctx.strokeStyle = "#f0f0f2"; ctx.lineWidth = 1;
+    for (let g = 0; g <= 4; g++){ const gy = Math.round(y0 + ph * g / 4) + .5; ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke(); }
+    for (let g = 1; g < 4; g++){ const gx = Math.round(X(g / 4)) + .5; ctx.beginPath(); ctx.moveTo(gx, y0); ctx.lineTo(gx, y0 + ph); ctx.stroke(); }
+    ctx.fillStyle = "#1d1d1f"; ctx.font = font(12, 600); ctx.textAlign = "left";
+    if (p.kind === "delta"){
+      let mx = 0.05;
+      deltas.forEach(dl => dl.ys.forEach(v => { mx = Math.max(mx, Math.abs(v)); }));
+      mx *= 1.15; p.mx = mx;
+      const zeroY = y0 + ph / 2;
+      ctx.fillStyle = "rgba(255,59,48,.045)"; ctx.fillRect(padL, y0, plotW, ph / 2);
+      ctx.fillStyle = "#86868b"; ctx.font = font(11);
+      ctx.textAlign = "right";
+      ctx.fillText("+" + mx.toFixed(2), padL - 8, y0 + 11);
+      ctx.fillText("0", padL - 8, zeroY + 4);
+      ctx.fillText("−" + mx.toFixed(2), padL - 8, y0 + ph - 2);
+      ctx.strokeStyle = "#c7c7cc"; ctx.beginPath(); ctx.moveTo(padL, Math.round(zeroY) + .5); ctx.lineTo(W - padR, Math.round(zeroY) + .5); ctx.stroke();
+      deltas.forEach(dl => {
+        ctx.strokeStyle = dl.s.color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath();
+        dl.ys.forEach((v, k) => { const px = X(k / DN), py = zeroY - (v / mx) * (ph / 2); if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+        ctx.stroke();
+      });
+    } else {
+      const c = p.c;
+      let mn = Infinity, mx = -Infinity;
+      series.forEach(s => (s.data[c.key] || []).forEach(v => { if (v !== null){ if (v < mn) mn = v; if (v > mx) mx = v; } }));
+      if (!isFinite(mn)){ mn = 0; mx = 1; }
+      const pd = (mx - mn) * 0.08 || 1; mn -= pd; mx += pd; p.mn = mn; p.mx = mx;
+      ctx.fillStyle = "#86868b"; ctx.font = font(11);
+      ctx.textAlign = "right";
+      ctx.fillText(c.f(mx), padL - 8, y0 + 11);
+      ctx.fillText(c.f(mn), padL - 8, y0 + ph - 2);
+      series.forEach((s, i) => {
+        const arr = s.data[c.key], fx = xs[i];
+        if (!arr) return;
+        ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.beginPath();
+        let pen = false;
+        for (let k = 0; k < arr.length; k++){
+          const v = arr[k];
+          if (v === null){ pen = false; continue; }
+          const px = X(fx[k]), py = y0 + ph - ((v - mn) / (mx - mn)) * ph;
+          if (!pen){ ctx.moveTo(px, py); pen = true; } else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      });
+    }
+    ctx.textAlign = "left";
+    const title = p.kind === "delta" ? "デルタ" : p.c.label, unit = p.kind === "delta" ? "秒（上＝基準より遅い）" : p.c.unit;
+    ctx.font = font(12, 600); const tw = ctx.measureText(title).width; ctx.font = font(11); const uw = ctx.measureText(unit).width;
+    ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.fillRect(padL + 1, y0 + 1, tw + uw + 20, 20);
+    ctx.fillStyle = "#1d1d1f"; ctx.font = font(12, 600); ctx.fillText(title, padL + 8, y0 + 15);
+    ctx.fillStyle = "#86868b"; ctx.font = font(11); ctx.fillText(unit, padL + 14 + tw, y0 + 15);
+  });
+  // コーナーの線と番号
+  corners.forEach(c => {
+    const cx = Math.round(X(c.frac)) + .5;
+    ctx.strokeStyle = "rgba(29,29,31,.16)"; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, H - axisH); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#6e6e73"; ctx.font = font(11, 600); ctx.textAlign = "center";
+    ctx.fillText(c.name, cx, 15);
+  });
+  // 横軸
+  ctx.fillStyle = "#86868b"; ctx.font = font(11); ctx.textAlign = "center";
+  for (let g = 0; g <= 4; g++){ ctx.textAlign = g === 0 ? "left" : g === 4 ? "right" : "center"; ctx.fillText((g * 25) + "%", X(g / 4), H - 8); }
+  ctx.textAlign = "left"; ctx.fillText(useDist ? "横軸：距離（推定）" : "横軸：時間", X(0.5) + 22, H - 8);
+  ctx.textAlign = "left";
+  chartState = { padL, plotW, W, H };
+  renderMapAndCorners(series, xs, ref, corners, useDist);
+
+  // カーソル
+  const ro = $("readout");
+  if (cursorFrac === null){ ro.innerHTML = "グラフ上にマウスを置く（スマホはタップ）と、その位置の値を表示します。"; return; }
+  const cx = Math.round(X(cursorFrac)) + .5;
+  ctx.strokeStyle = "rgba(29,29,31,.55)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, H - axisH); ctx.stroke();
+  panels.forEach(p => {
+    if (p.kind === "delta"){
+      deltas.forEach(dl => {
+        const v = dl.ys[Math.round(cursorFrac * DN)];
+        const py = p.y0 + p.h / 2 - (v / p.mx) * (p.h / 2);
+        ctx.fillStyle = dl.s.color; ctx.beginPath(); ctx.arc(cx, py, 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+    } else {
+      series.forEach((s, i) => {
+        const v = valueAt(xs[i], s.data[p.c.key], cursorFrac); if (v === null) return;
+        const py = p.y0 + p.h - ((v - p.mn) / (p.mx - p.mn)) * p.h;
+        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(cx, py, 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  });
+  const nearC = corners.find(c => Math.abs(c.frac - cursorFrac) < 0.03);
+  let html = `<b>${(cursorFrac * 100).toFixed(1)}%</b>` + (useDist ? `（基準ラップで約 ${Math.round(cursorFrac * dists[ref].L)} m）` : "") + (nearC ? `　<b>${nearC.name}</b>付近` : "");
+  series.forEach((s, i) => {
+    const vals = chans.map(c => { const v = valueAt(xs[i], s.data[c.key], cursorFrac); return v === null ? null : `${c.label} <b>${c.f(v)}</b>`; }).filter(Boolean);
+    const dl = deltas.find(x => x.s === s);
+    if (dl) vals.push(`デルタ <b>${fmtGap(dl.ys[Math.round(cursorFrac * DN)])}</b>`);
+    html += `<br><span style="color:${esc(s.color)}">●</span> ${esc(s.label)}：` + vals.join("　");
+  });
+  ro.innerHTML = html;
+}
+let mapState = null;
+function renderMapAndCorners(series, xs, ref, corners, useDist){
+  // コーナー表
+  const cw = $("cornerWrap");
+  if (!series.length || !useDist){ cw.innerHTML = '<p class="empty small">速度データのあるラップを選ぶと表示されます。</p>'; }
+  else if (!corners.length){ cw.innerHTML = '<p class="empty small">コーナー（速度の谷）を検出できませんでした。</p>'; }
+  else {
+    const mins = series.map((s, i) => corners.map(c => minNear(xs[i], s.data.speed, c.frac)));
+    let h = "<table><tr><th class='lbl'>コーナー</th><th>位置</th>" + series.map((s, i) => `<th style="white-space:normal; min-width:90px"><span class="dot" style="background:${esc(s.color)}"></span> ${esc(s.label)}${i === ref ? "（基準）" : ""}</th>`).join("") + "</tr>";
+    corners.forEach((c, k) => {
+      h += `<tr class="clickable" data-frac="${c.frac}"><td class="lbl"><b>${c.name}</b></td><td>${Math.round(c.frac * 100)}%</td>`;
+      series.forEach((s, i) => {
+        const v = mins[i][k], r = mins[ref][k];
+        if (v === null){ h += "<td>-</td>"; return; }
+        if (i === ref || r === null) h += `<td>${v.toFixed(1)}</td>`;
+        else { const d = v - r; h += `<td>${v.toFixed(1)} <span class="small ${d >= 0.05 ? "up" : d <= -0.05 ? "down" : ""}">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}</span></td>`; }
+      });
+      h += "</tr>";
+    });
+    cw.innerHTML = h + "</table><p class='sub small' style='margin:6px 0 0'>km/h。基準との差は、速い（＋）が緑、遅い（−）が赤です。行をタップするとグラフのカーソルがそのコーナーに移ります。</p>";
+  }
+  // コース図
+  const cv = $("map"), note = $("mapNote");
+  const pi = series.findIndex((s, i) => i === ref && hasVals(s.data.lat)) >= 0 ? ref : series.findIndex(s => hasVals(s.data.lat));
+  if (pi < 0){
+    cv.hidden = true; mapState = null;
+    note.innerHTML = series.length ? "このデータにはGPSの位置（緯度・経度）が無いため、コース図は表示できません。グラフ上の C1・C2… はコーナーの番号です。" : "";
+    return;
+  }
+  cv.hidden = false;
+  const W = Math.min(360, cv.parentElement.clientWidth || 360), H = Math.round(W * 0.8);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const P = series[pi].data, fx = xs[pi];
+  const pts = [];
+  for (let i = 0; i < P.lat.length; i++) if (P.lat[i] !== null && P.lon[i] !== null) pts.push({ la: P.lat[i], lo: P.lon[i], f: fx[i] });
+  const lat0 = pts.reduce((a, p) => a + p.la, 0) / pts.length, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  const xy = (la, lo) => [lo * kx, la * ky];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  pts.forEach(p => { const [x, y] = xy(p.la, p.lo); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  const pad = 22, sc = Math.min((W - pad * 2) / ((x1 - x0) || 1), (H - pad * 2) / ((y1 - y0) || 1));
+  const ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+  const toPx = (la, lo) => { const [x, y] = xy(la, lo); return [ox + (x - x0) * sc, H - (oy + (y - y0) * sc)]; };
+  const font = (sz, w = 400) => `${w} ${sz}px -apple-system, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', sans-serif`;
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.strokeStyle = "#d2d2d7"; ctx.lineWidth = 7; ctx.beginPath();
+  pts.forEach((p, i) => { const [x, y] = toPx(p.la, p.lo); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  ctx.stroke();
+  // スタート（計測ライン）
+  const [sx, sy] = toPx(pts[0].la, pts[0].lo);
+  ctx.fillStyle = "#1d1d1f"; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.font = font(10.5, 600); ctx.textAlign = "left"; ctx.fillText("計測ライン", sx + 7, sy - 6);
+  // コーナー番号
+  corners.forEach(c => {
+    const la = valueAt(fx, P.lat, c.frac), lo = valueAt(fx, P.lon, c.frac); if (la === null || lo === null) return;
+    const [x, y] = toPx(la, lo);
+    let dx = x - W / 2, dy = y - H / 2; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    const lx = Math.min(W - 12, Math.max(12, x + dx * 17)), ly = Math.min(H - 12, Math.max(12, y + dy * 17));
+    ctx.fillStyle = "#86868b"; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#86868b"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#1d1d1f"; ctx.font = font(10, 700); ctx.textAlign = "center"; ctx.fillText(c.name, lx, ly + 3.5);
+  });
+  // カーソル位置
+  if (cursorFrac !== null){
+    series.forEach((s, i) => {
+      const S = hasVals(s.data.lat) ? s.data : P, sfx = hasVals(s.data.lat) ? xs[i] : fx;
+      const la = valueAt(sfx, S.lat, cursorFrac), lo = valueAt(sfx, S.lon, cursorFrac); if (la === null || lo === null) return;
+      const [x, y] = toPx(la, lo);
+      ctx.fillStyle = s.color; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+  }
+  note.textContent = `GPSの位置から描いたコース図（${series[pi].label}）。`;
+  mapState = { pts: pts.map(p => { const [x, y] = toPx(p.la, p.lo); return { x, y, f: p.f }; }) };
+}
+$("map").addEventListener("pointerdown", e => {
+  if (!mapState) return;
+  const r = $("map").getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  let best = null, bd = Infinity;
+  mapState.pts.forEach(p => { const d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < bd){ bd = d; best = p; } });
+  if (best && bd < 900){ cursorFrac = Math.min(1, Math.max(0, best.f)); renderChart(); }
+});
+$("cornerWrap").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-frac]"); if (!tr) return;
+  cursorFrac = Number(tr.dataset.frac); renderChart();
+});
+let rafPending = false;
+function setCursorFromEvent(e){
+  if (!chartState) return;
+  const r = $("chart").getBoundingClientRect();
+  const f = (e.clientX - r.left - chartState.padL) / chartState.plotW;
+  cursorFrac = f < 0 || f > 1 ? null : f;
+  if (!rafPending){ rafPending = true; requestAnimationFrame(() => { rafPending = false; renderChart(); }); }
+}
+$("chart").addEventListener("pointermove", e => { if (e.pointerType === "mouse") setCursorFromEvent(e); });
+$("chart").addEventListener("pointerdown", e => setCursorFromEvent(e));
+let resizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderChart, 120); });
+
+/* =========================================================
+   JSON 書き出し・読み込み
+   ========================================================= */
+function download(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+$("btnExport").addEventListener("click", async () => {
+  await flushSave();
+  const now = new Date();
+  const data = { app: "logger-compare", version: 3, exported: now.toISOString(), settings: { circuits: settings.circuits }, datasets };
+  const name = `logger-${now.getFullYear()}${pad2(now.getMonth()+1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}.json`;
+  download(new Blob([JSON.stringify(data)], { type: "application/json" }), name);
+  settings.lastExport = now.toISOString();
+  saveSettings(); renderStorageInfo();
+});
+let pendingImport = null;
+function convertImported(j){
+  let list, ver;
+  if (Array.isArray(j)){ list = j; ver = 1; }
+  else if (j && j.app === "logger-compare" && Array.isArray(j.datasets)){ list = j.datasets; ver = Number(j.version) || 2; }
+  else throw new Error("このツールで書き出したJSONではありません");
+  if (ver > 3) throw new Error(`新しい版（v${ver}）で書き出されたファイルです。ツールを新しい版にしてから読み込んでください`);
+  const base = Date.now();
+  const out = list.map((d, i) => {
+    const x = { ...d };
+    if (ver < 3 || typeof x.id !== "string"){
+      x.legacyId = x.id; x.id = uuid(); x.created = base + i; x.updatedAt = base + i;
+      x.parseInfo = { lines: ["v2のJSONから読み込んだデータです（元のCSVは含まれていないため、再解析はできません）"], warnings: [] };
+    }
+    return normalizeDataset(x);
+  });
+  return { list: out, ver, exported: j.exported || "", circuits: j.settings && Array.isArray(j.settings.circuits) ? j.settings.circuits : null };
+}
+$("impJson").addEventListener("change", ev => {
+  const f = ev.target.files[0]; ev.target.value = "";
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { pendingImport = convertImported(JSON.parse(String(reader.result))); pendingImport.file = f.name; }
+    catch (e){ alert("JSONを読み込めませんでした：" + (e && e.message || e)); return; }
+    const p = $("impPanel");
+    p.hidden = false;
+    p.innerHTML = `<div>「${esc(f.name)}」：データセット <b>${pendingImport.list.length}件</b>${pendingImport.exported ? `（書き出し ${esc(fmtDateTime(pendingImport.exported))}）` : ""}</div>
+      <div class="row" style="margin-top:12px">
+        <button data-imp="merge">今のデータに追加する</button>
+        <button data-imp="replace" class="secondary">今のデータと置き換える</button>
+        <button data-imp="cancel" class="plain">キャンセル</button>
+      </div>
+      <p class="sub small" style="margin:10px 0 0">追加：同じデータが両方にあるときは、更新日時が新しい方を残します。どちらを選んでも、実行前の状態は「元に戻す」で戻せます。</p>`;
+  };
+  reader.readAsText(f);
+});
+$("impPanel").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-imp]"); if (!b || !pendingImport) return;
+  const act = b.dataset.imp, imp = pendingImport;
+  $("impPanel").hidden = true; pendingImport = null;
+  if (act === "cancel") return;
+  await saveUndo(act === "merge" ? "JSONの追加読み込み" : "JSONでの置き換え");
+  let msg = "";
+  if (act === "replace"){
+    datasets = imp.list;
+    msg = `${imp.list.length}件で置き換えました。`;
+  } else {
+    let add = 0, upd = 0, keep = 0;
+    imp.list.forEach(x => {
+      const i = datasets.findIndex(d => d.id === x.id);
+      if (i < 0){ datasets.push(x); add++; }
+      else if ((x.updatedAt || 0) > (datasets[i].updatedAt || 0)){ datasets[i] = x; upd++; }
+      else keep++;
+    });
+    msg = `追加 ${add}件、更新 ${upd}件、今のデータの方が新しいため残した ${keep}件。`;
+  }
+  if (imp.circuits){
+    fixCircuitList(imp.circuits).forEach(c => { if (c && c.name && isFinite(c.lat) && isFinite(c.lon) && !settings.circuits.some(x => x.name === c.name)) settings.circuits.push({ name: c.name, lat: +c.lat, lon: +c.lon }); });
+    saveSettings();
+  }
+  try { if (storageOK){ await idbReplaceAll(datasets); setSaveState("保存済み"); } }
+  catch (err){ setSaveState("保存に失敗しました：" + (err && err.message || err), true); }
+  renderAll();
+  alert(msg);
+});
+
+/* =========================================================
+   全部クリア・元に戻す
+   ========================================================= */
+$("btnClear").addEventListener("click", async () => {
+  if (!datasets.length) return;
+  if (!confirm(`データセット ${datasets.length}件をすべて削除します。よろしいですか？\n（直前の状態は「元に戻す」で戻せます）`)) return;
+  await saveUndo("全部クリア");
+  datasets = []; dirty.clear();
+  try { if (storageOK){ await idbReplaceAll([]); setSaveState("保存済み"); } } catch (e){ setSaveState("保存に失敗しました", true); }
+  renderAll();
+});
+$("btnUndo").addEventListener("click", doUndo);
+
+/* =========================================================
+   サーキット設定
+   ========================================================= */
+function renderCircuits(){
+  $("circList").innerHTML = settings.circuits.map((c, i) =>
+    `<li><span>${esc(c.name)}</span><span class="c">${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}</span><span class="spacer"></span><button class="danger mini" data-ci="${i}">削除</button></li>`).join("")
+    || `<li class="sub">登録がありません</li>`;
+}
+$("btnCircAdd").addEventListener("click", () => {
+  const name = $("circName").value.trim();
+  const nums = ($("circLatLon").value.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+  const msg = $("circMsg");
+  if (!name){ msg.textContent = "名前を入れてください"; return; }
+  if (nums.length < 2 || Math.abs(nums[0]) > 90 || Math.abs(nums[1]) > 180){ msg.textContent = "「緯度, 経度」の形で入れてください"; return; }
+  const ex = settings.circuits.find(c => c.name === name);
+  if (ex){ ex.lat = nums[0]; ex.lon = nums[1]; } else settings.circuits.push({ name, lat: nums[0], lon: nums[1] });
+  $("circName").value = ""; $("circLatLon").value = ""; msg.textContent = ex ? "位置を更新しました" : "追加しました";
+  saveSettings(); renderCircuits(); renderDsGrid();
+});
+$("circList").addEventListener("click", e => {
+  const b = e.target.closest("button[data-ci]"); if (!b) return;
+  const c = settings.circuits[Number(b.dataset.ci)];
+  if (!c || !confirm(`「${c.name}」を削除しますか？（記録済みのサーキット名はそのまま残ります）`)) return;
+  settings.circuits.splice(Number(b.dataset.ci), 1);
+  saveSettings(); renderCircuits(); renderDsGrid();
+});
+
+/* =========================================================
+   全体の再描画・起動
+   ========================================================= */
+function renderAnalysis(){ renderBest(); renderLaps(); fillChartSelects(); renderChart(); }
+function renderAll(){ renderDsGrid(); renderAnalysis(); renderStorageInfo(); renderUndo(); renderCircuits(); }
+
+async function init(){
+  try {
+    await db();
+    datasets = (await idbAll()).map(normalizeDataset).sort((a, b) => (a.created || 0) - (b.created || 0));
+    const s = await kvGet("settings");
+    if (s) settings = Object.assign(settings, s);
+    // 新しく追加した初期サーキットを、保存済みの一覧にも一度だけ加える（削除したものは戻さない）
+    const cv = s ? (s.circuitDefaultsVer || 1) : CIRCUIT_DEFAULTS_VER;
+    if (cv < CIRCUIT_DEFAULTS_VER){
+      DEFAULT_CIRCUITS.filter(c => (c.since || 1) > cv && !settings.circuits.some(x => x.name === c.name))
+        .forEach(({ since, ...c }) => settings.circuits.push(c));
+      // 以前の版で入れた FESTIKA瑞浪 の概略位置を、正確な位置に直す（自分で変えた位置はそのまま）
+      const fm = settings.circuits.find(x => x.name === "FESTIKA瑞浪" || x.name === "瑞浪");
+      if (fm && fm.lat === 35.362 && fm.lon === 137.254){ fm.lat = 35.41525; fm.lon = 137.28556; }
+      settings.circuitDefaultsVer = CIRCUIT_DEFAULTS_VER;
+      await saveSettings();
+    }
+    // 名前を変えたサーキット（APG・瑞浪）を、保存済みの一覧とデータにも反映
+    if (s && JSON.stringify(s.circuits || []).match(/APG御殿場|FESTIKA瑞浪/)){
+      settings.circuits = fixCircuitList(settings.circuits); await saveSettings();
+      await idbPut(datasets);
+    }
+    const u = await kvGet("undo"); if (u) undoInfo = { label: u.label };
+    if (!datasets.length && !(await kvGet("migratedV2"))){
+      const n = await migrateV2();
+      if (n) showNotice(`v2で保存していたデータ ${n}件を引き継ぎました。v2のデータはそのまま残っています。`, "info");
+    }
+    setSaveState("保存済み");
+    if (navigator.storage && navigator.storage.persist){
+      navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { persisted = !!p; renderStorageInfo(); }).catch(() => {});
+    }
+  } catch (e){
+    storageOK = false;
+    setSaveState("自動保存できません", true);
+    showNotice("このブラウザ環境では自動保存が使えません（プライベートブラウズなど）。作業後は必ず「JSONに書き出す」で保存してください。");
+  }
+  document.body.classList.remove("loading");
+  renderAll();
+}
+init();
+// 圏外でも起動できるようにする（ネット上に置いた時だけ。PCでファイルを直接開いた時は何もしない）
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
+</script>
+</body>
+</html>

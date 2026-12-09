@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
+<link rel="manifest" href="setup-note.webmanifest">
+<link rel="apple-touch-icon" href="icon-setup-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="セット記録">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f5f7">
+<title>セット記録ノート</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#fff; --card2:#fbfbfd; --line:#e5e5ea; --line2:#d2d2d7;
+    --txt:#1d1d1f; --sub:#6e6e73; --sub2:#86868b; --accent:#0071e3; --accent-bg:#eef5ff;
+    --red:#d70015; --orange:#b25000; --green:#248a3d;
+  }
+  *{ box-sizing:border-box; }
+  [hidden]{ display:none !important; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{ margin:0; background:var(--bg); color:var(--txt); font-size:15px; line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;
+    -webkit-font-smoothing:antialiased; }
+  .app{ max-width:760px; margin:0 auto; padding:18px 14px 120px; }
+  header.top{ display:flex; justify-content:space-between; align-items:baseline; padding:10px 4px 4px; }
+  header h1{ font-size:30px; font-weight:700; letter-spacing:-.015em; margin:0; }
+  #saveState{ font-size:12px; color:var(--sub2); }
+  #saveState.err{ color:var(--red); }
+  nav.tabs{ position:sticky; top:0; z-index:20; background:rgba(245,245,247,.92); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    padding:10px 0; margin:0 -14px; padding-left:14px; padding-right:14px; }
+  .seg{ display:flex; background:#e8e8ed; border-radius:10px; padding:2px; }
+  .seg button{ flex:1; background:transparent; color:var(--txt); border:none; border-radius:8px; font:inherit; font-size:14px; font-weight:500; padding:7px 10px; cursor:pointer; }
+  .seg button.on{ background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.12); font-weight:600; }
+  .card{ background:var(--card); border-radius:16px; padding:18px 18px; margin-top:12px; box-shadow:0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.035); }
+  .card h2{ font-size:17px; font-weight:600; margin:0 0 10px; }
+  /* 開け閉めできる項目（ふだんは1行の要約だけ見せる） */
+  details.sec{ border:1px solid var(--line); border-radius:14px; margin-top:12px; background:var(--card2); }
+  details.sec > summary{ list-style:none; display:flex; align-items:center; gap:10px; padding:12px 14px; cursor:pointer; min-height:24px; }
+  details.sec > summary::-webkit-details-marker{ display:none; }
+  details.sec > summary::after{ content:"›"; margin-left:auto; padding-left:8px; color:var(--sub2); font-size:20px; line-height:1; transition:transform .15s; }
+  details.sec[open] > summary::after{ transform:rotate(90deg); }
+  details.sec .st{ font-size:13px; font-weight:600; color:var(--sub); white-space:nowrap; }
+  details.sec .sv{ font-size:14.5px; color:var(--txt); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  details.sec .sv .warn{ color:var(--orange); }
+  details.sec[open] > summary .sv{ display:none; }
+  details.sec > :not(summary){ margin-left:14px; margin-right:14px; }
+  details.sec > :last-child{ margin-bottom:14px; }
+  #view-look, #view-edit{ padding-bottom:86px; }
+  .card h3{ font-size:13px; font-weight:600; color:var(--sub2); margin:18px 0 8px; letter-spacing:.03em; }
+  .card h3:first-child{ margin-top:0; }
+  .sub{ color:var(--sub); font-size:13px; }
+  .small{ font-size:12.5px; }
+  .warn{ color:var(--orange); }
+  .row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+  .spacer{ flex:1; }
+  button, .btn{ font:inherit; font-size:14px; font-weight:500; border:none; border-radius:980px; padding:9px 18px; cursor:pointer;
+    background:var(--accent); color:#fff; display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+  button.secondary, .btn.secondary{ background:#e8e8ed; color:var(--txt); }
+  button.plain{ background:transparent; color:var(--accent); padding:6px 8px; }
+  button.danger{ background:transparent; color:var(--red); padding:6px 8px; }
+  button.mini{ font-size:12.5px; padding:5px 12px; }
+  button:disabled{ opacity:.4; cursor:default; }
+  input[type=text], input[type=search], input[type=date], input[type=time], select, textarea{
+    font:inherit; font-size:16px; color:var(--txt); background:#fff; border:1px solid var(--line2); border-radius:10px; padding:8px 11px; min-width:0; width:100%; }
+  select{ -webkit-appearance:none; appearance:none; padding-right:30px;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2386868b' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; }
+  input:focus, select:focus, textarea:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,113,227,.18); }
+  input::placeholder{ color:#b8b8bd; }
+  input.bad{ border-color:var(--red); }
+  input.auto{ color:var(--sub); }
+  textarea{ resize:vertical; }
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; }
+  .grid .wide{ grid-column:1/-1; }
+  .f{ display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--sub); min-width:0; }
+  .frow{ display:flex; gap:8px; align-items:center; }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .chip{ background:#fff; color:var(--txt); border:1px solid var(--line2); border-radius:980px; padding:6px 13px; font-size:13.5px; font-weight:500; }
+  .chip.on{ background:var(--txt); color:#fff; border-color:var(--txt); }
+  .autonote{ font-size:12.5px; color:var(--sub); background:var(--accent-bg); border-radius:10px; padding:8px 12px; margin-bottom:4px; }
+  .notice{ background:#fff7e6; color:#7a4b00; border-radius:12px; padding:11px 14px; font-size:13.5px; margin-top:12px; }
+  .notice.info{ background:var(--accent-bg); color:#0b4a8c; }
+  /* エア圧 2×2（車を上から見た配置） */
+  /* エア圧：上から見たカート（メモ帳の十字と同じ並び） */
+  .car{ display:flex; align-items:flex-start; gap:4px; }
+  .cross{ flex:1 1 0; min-width:0; }
+  .cross .ttl{ text-align:center; font-size:12.5px; font-weight:600; color:var(--sub); }
+  .cross .front{ text-align:center; font-size:11px; color:var(--accent); font-weight:600; line-height:1.2; margin:2px 0 2px; }
+  .cross .q{ display:grid; grid-template-columns:1fr 1fr; position:relative; }
+  .cross .q::before{ content:""; position:absolute; left:50%; top:-4px; bottom:-4px; width:1.5px; margin-left:-.75px; background:var(--txt); opacity:.55; }
+  .cross .q::after{ content:""; position:absolute; top:50%; left:0; right:0; height:1.5px; margin-top:-.75px; background:var(--txt); opacity:.55; }
+  .cross .pc{ padding:7px 6px; text-align:center; min-width:0; }
+  .cross .pc input{ width:100%; font-size:21px; font-weight:600; text-align:center; padding:7px 2px; font-variant-numeric:tabular-nums; }
+  .cross .rise{ display:block; height:15px; font-size:12px; font-weight:600; color:var(--orange); font-variant-numeric:tabular-nums; margin-top:2px; }
+  .cross.hot .pc input{ background:#fffaf3; }
+  .car .arr{ flex:0 0 auto; font-size:18px; color:var(--sub2); align-self:center; padding-top:30px; }
+  .pview .cross .pc{ padding:6px 4px; }
+  .pview .cross .v{ font-size:19px; font-variant-numeric:tabular-nums; line-height:1.25; }
+  .pview .cross.hot .v{ font-weight:700; }
+  .pview .cross .rise{ height:16px; line-height:16px; }
+  .pview{ margin-top:10px; padding:8px 0 4px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  .axis{ text-align:center; font-size:11px; color:var(--sub2); margin:-2px 0 2px; }
+  /* ギア */
+  .gearbox{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .hm{ display:grid; grid-template-columns:1fr auto 1fr auto; align-items:center; gap:4px; }
+  .hm select{ font-size:19px; font-weight:600; text-align:center; text-align-last:center; padding:9px 4px; font-variant-numeric:tabular-nums; }
+  .hm span{ font-size:14px; color:var(--sub); padding-right:2px; }
+  .stepper{ display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--sub); }
+  .stepper .ctl{ display:grid; grid-template-columns:44px 1fr 44px; gap:6px; }
+  .stepper .ctl button{ background:#e8e8ed; color:var(--txt); border-radius:10px; font-size:20px; padding:0; height:46px; }
+  .stepper .ctl input{ font-size:22px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
+  .ratio{ margin-top:10px; text-align:center; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:10px; }
+  .ratio .v{ font-size:28px; font-weight:700; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+  .ratio .s{ font-size:12.5px; color:var(--sub); }
+  .density{ font-size:13px; color:var(--sub); margin-top:8px; }
+  .density b{ color:var(--txt); }
+  /* 下部の操作バー */
+  .bottombar{ position:fixed; left:0; right:0; bottom:0; z-index:30; background:rgba(255,255,255,.94); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  .bottombar .in{ max-width:760px; margin:0 auto; display:flex; gap:10px; }
+  .bottombar button{ flex:1; padding:12px; font-size:16px; }
+  /* 調べる */
+  .filters{ display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; }
+  .filters .wide{ grid-column:1/-1; }
+  .hl{ border:1.5px solid var(--accent); }
+  .hl .tag{ display:inline-block; font-size:11.5px; font-weight:600; color:var(--accent); background:var(--accent-bg); border-radius:6px; padding:1px 8px; margin-bottom:6px; }
+  .rec .rh{ display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .rec .rh b{ font-size:15.5px; }
+  .rec .meta{ font-size:13px; color:var(--sub); margin-top:2px; }
+  .ptab{ width:100%; border-collapse:collapse; margin-top:10px; font-variant-numeric:tabular-nums; font-size:14px; }
+  .ptab th, .ptab td{ padding:5px 6px; text-align:center; border-bottom:1px solid var(--line); }
+  .ptab th{ font-size:11.5px; color:var(--sub2); font-weight:500; }
+  .ptab td.k{ text-align:left; font-size:12px; color:var(--sub); }
+  .ptab td.up{ color:var(--orange); font-size:12.5px; }
+  .kvs{ display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:10px; }
+  .kvs div{ font-size:13px; color:var(--sub); }
+  .kvs b{ color:var(--txt); font-size:16px; font-variant-numeric:tabular-nums; }
+  .memo{ font-size:13px; margin-top:8px; white-space:pre-wrap; background:var(--card2); border-radius:8px; padding:6px 10px; }
+  .gstat{ display:flex; flex-wrap:wrap; gap:8px; }
+  .gstat span{ background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:6px 10px; font-size:13px; font-variant-numeric:tabular-nums; }
+  .gstat b{ font-size:15px; }
+  .empty{ color:var(--sub2); font-size:14px; }
+  .list li{ display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .list{ list-style:none; margin:8px 0 0; padding:0; }
+  .list .c{ color:var(--sub2); font-size:12px; }
+  #toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:rgba(29,29,31,.92); color:#fff; padding:10px 18px; border-radius:980px;
+    font-size:14px; z-index:50; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.show{ opacity:1; }
+  .loading .app > section{ opacity:.45; pointer-events:none; }
+  @media (min-width:700px){
+    .filters{ grid-template-columns:1fr 1fr 1fr; }
+    .grid.g3{ grid-template-columns:1fr 1fr 1fr; }
+  }
+</style>
+</head>
+<body class="loading">
+<div class="app">
+  <header class="top"><h1>セット記録</h1><div id="saveState">読み込み中…</div></header>
+  <nav class="tabs"><div class="seg">
+    <button data-view="look" class="on">調べる</button><button data-view="edit">記録する</button><button data-view="settings">設定・保存</button>
+  </div></nav>
+  <div id="notices"></div>
+
+  <!-- ===================== 調べる ===================== -->
+  <section id="view-look">
+    <div class="card">
+      <label class="f">サーキット<div class="frow"><select id="fCircuit"></select><button id="btnHere" class="secondary mini" title="現在地からサーキットを選ぶ">現在地</button></div></label>
+      <details class="sec" id="secFilter"><summary><span class="st">さらに絞る</span><span class="sv" id="sumFilter"></span></summary>
+        <div class="filters">
+          <label class="f">クラス<select id="fClass"></select></label>
+          <label class="f">タイヤ<select id="fTire"></select></label>
+          <label class="f">ドライバー<select id="fDriver"></select></label>
+          <label class="f wide">キーワード<input type="search" id="fText" placeholder="フレーム・エンジン・メモなど"></label>
+        </div>
+      </details>
+    </div>
+    <div id="lookSummary"></div>
+    <div id="lookList"></div>
+    <div class="bottombar" id="lookBar"><div class="in"><button id="fabNew" type="button">＋ 新しい記録</button></div></div>
+  </section>
+
+  <!-- ===================== 記録する ===================== -->
+  <section id="view-edit" hidden>
+    <div class="card">
+      <h2 id="editTitle">新しい記録</h2>
+      <details class="sec" id="secBasic"><summary><span class="st">基本</span><span class="sv" id="sumBasic"></span></summary>
+      <div id="autoNote" class="autonote" hidden></div>
+      <div class="grid">
+        <label class="f">日付<input type="date" data-f="date"></label>
+        <label class="f">時刻<input type="time" data-f="time"></label>
+        <label class="f wide">サーキット<select data-f="circuit" data-list="circuits"></select></label>
+        <div class="f wide">ドライバー
+          <select data-f="driverId" data-list="drivers"></select>
+          <div class="chips" id="driverChips"></div>
+        </div>
+        <label class="f">クラス<select data-f="className" data-list="classes"></select></label>
+        <label class="f">タイヤ<select data-f="tire" data-list="tires"></select></label>
+      </div>
+      </details>
+      <div class="f" style="margin-top:12px">セッション<div class="chips" data-chips="stype"></div></div>
+
+      <h3>エア圧（kPa）</h3>
+      <div class="car" id="car"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnPrevCold" class="secondary mini" type="button">前回のコールドを写す</button>
+        <span id="prevInfo" class="sub small"></span>
+      </div>
+
+      <h3>ギア</h3>
+      <div class="gearbox">
+        <div class="stepper">フロント（丁）<div class="ctl"><button type="button" data-step="gearF" data-d="-1">−</button><input type="text" inputmode="numeric" data-f="gearF"><button type="button" data-step="gearF" data-d="1">＋</button></div></div>
+        <div class="stepper">リア（丁）<div class="ctl"><button type="button" data-step="gearR" data-d="-1">−</button><input type="text" inputmode="numeric" data-f="gearR"><button type="button" data-step="gearR" data-d="1">＋</button></div></div>
+      </div>
+      <div class="ratio" id="ratio"></div>
+
+      <h3>キャブ</h3>
+      <p class="sub small" id="carbHint" style="margin:0">クラスを選ぶと、MAXクラスはジェットとクリップ、それ以外はLo・Hiの欄が出ます。</p>
+      <div id="carbMax" hidden>
+        <div class="grid">
+          <label class="f">メインジェット（番手）<input type="text" inputmode="numeric" data-f="jet" placeholder="例 125" autocomplete="off"></label>
+          <span></span>
+        </div>
+        <div class="f" style="margin-top:10px">クリップ（段目）<div class="chips" data-chips="clip"></div></div>
+      </div>
+      <div id="carbStd" hidden>
+        <div class="grid">
+          <div class="f">Lo<div class="hm" data-hmbox="carbLo"></div></div>
+          <div class="f">Hi<div class="hm" data-hmbox="carbHi"></div></div>
+        </div>
+        <p class="sub small" style="margin:6px 0 0">1回転＝1h、1/4回転＝15m。5m刻みで合わない時は、mの「手入力…」から。</p>
+      </div>
+
+      <h3>路面</h3>
+      <div class="chips" data-chips="surface"></div>
+      <details class="sec" id="secWx"><summary><span class="st">天気・気温</span><span class="sv" id="sumWx"></span></summary>
+        <div class="row" style="margin-bottom:8px"><span id="wxStatus" class="sub small"></span><span class="spacer"></span><button id="btnWx" class="secondary mini" type="button">天気を再取得</button></div>
+        <div class="grid g3">
+          <label class="f">気温 ℃<input type="text" inputmode="decimal" data-f="airTemp"></label>
+          <label class="f">湿度 %<input type="text" inputmode="decimal" data-f="humidity"></label>
+          <label class="f">気圧 hPa（現地）<input type="text" inputmode="decimal" data-f="pressure"></label>
+          <label class="f">路面温度 ℃<input type="text" inputmode="decimal" data-f="trackTemp"></label>
+        </div>
+        <div class="f" style="margin-top:10px">天気<div class="chips" data-chips="weather"></div></div>
+        <div class="density" id="density"></div>
+      </details>
+
+      <h3>メモ</h3>
+      <textarea data-f="memo" rows="2" placeholder="例：車高 後+2mm、アクスル M→H、アンダー気味"></textarea>
+
+      <details class="sec" id="secResult"><summary><span class="st">結果（ベスト・順位）</span><span class="sv" id="sumResult"></span></summary>
+        <div class="grid">
+          <label class="f">ベストラップ<input type="text" inputmode="decimal" data-f="best" placeholder="例 47.505"></label>
+          <label class="f">トップのベスト<input type="text" inputmode="decimal" data-f="topBest" placeholder="例 46.902"></label>
+          <label class="f">順位<input type="text" inputmode="numeric" data-f="pos" placeholder="例 3"></label>
+          <label class="f">出走台数<input type="text" inputmode="numeric" data-f="entrants" placeholder="例 18"></label>
+        </div>
+      </details>
+      <details class="sec" id="secCar"><summary><span class="st">車両（ヒート数・エンジン・フレーム）</span><span class="sv" id="sumCar"></span></summary>
+        <div class="grid g3">
+          <div class="stepper">タイヤ使用ヒート数<div class="ctl"><button type="button" data-step="tireHeats" data-d="-1">−</button><input type="text" inputmode="numeric" data-f="tireHeats"><button type="button" data-step="tireHeats" data-d="1">＋</button></div></div>
+          <label class="f">エンジン<input type="text" data-f="engine" list="dlEngine"></label>
+          <label class="f">フレーム<input type="text" data-f="frame" list="dlFrame"></label>
+        </div>
+      </details>
+      <div class="row" style="margin-top:16px"><span class="spacer"></span><button id="btnDelete" class="danger" type="button" hidden>この記録を削除</button></div>
+    </div>
+    <div class="bottombar" id="editBar"><div class="in"><button id="btnCancel" class="secondary" type="button">やめる</button><button id="btnSave" type="button">保存</button></div></div>
+  </section>
+
+  <!-- ===================== 設定・保存 ===================== -->
+  <section id="view-settings" hidden>
+    <div class="card">
+      <h2>保存（バックアップ）</h2>
+      <p class="sub" style="margin:0 0 12px">記録はこの端末のブラウザ内に保存されています。機種変更やデータ削除に備えて、ときどき「Driveに保存」してください。スマホでは共有メニューからGoogleドライブを選べます。</p>
+      <div class="row">
+        <button id="btnDrive">Driveに保存</button>
+        <label class="btn secondary">ファイルから読み込む<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+        <button id="btnUndo" class="plain" hidden></button>
+      </div>
+      <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
+      <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
+    </div>
+    <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
+      <div class="row"><input type="text" id="cName" placeholder="名前" style="flex:1 1 130px"><input type="text" id="cLatLon" placeholder="緯度, 経度" style="flex:2 1 180px"><button id="btnCAdd" class="secondary">追加・更新</button></div>
+      <ul class="list" id="listCircuits"></ul></div>
+    <div class="card"><h2>ドライバー</h2><p class="sub small" style="margin:0 0 8px">名前は漢字のフルネームで入れてください（リザルトを探すときに使います）。別名（ローマ字など）は、ロガーのデータと突き合わせるときに使います。</p>
+      <div class="row"><input type="text" id="dName" placeholder="名前（例 服部颯空）" style="flex:1 1 140px"><input type="text" id="dAlias" placeholder="別名（例 SORA）" style="flex:1 1 140px"><button id="btnDAdd" class="secondary">追加</button></div>
+      <ul class="list" id="listDrivers"></ul></div>
+    <div class="card"><h2>クラス</h2>
+      <div class="row"><input type="text" id="clName" placeholder="クラス名" style="flex:1"><button id="btnClAdd" class="secondary">追加</button></div>
+      <ul class="list" id="listClasses"></ul></div>
+    <div class="card"><h2>タイヤ</h2>
+      <div class="row"><input type="text" id="tName" placeholder="例：MOJO D5" style="flex:1"><button id="btnTAdd" class="secondary">追加</button></div>
+      <ul class="list" id="listTires"></ul></div>
+    <div class="card"><h2>データの消去</h2><p class="sub small" style="margin:0 0 8px">すべての記録を消します。直前の状態は「元に戻す」で戻せます。</p><button id="btnClear" class="danger">すべての記録を消去</button></div>
+  </section>
+</div>
+<div id="toast"></div>
+<datalist id="dlEngine"></datalist>
+<datalist id="dlFrame"></datalist>
+
+<script>
+"use strict";
+/* =========================================================
+   基本
+   ========================================================= */
+const SCHEMA = 1;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+const pad2 = n => String(n).padStart(2, "0");
+const localDate = (d = new Date()) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+const nowTime = () => { const d = new Date(); const m = Math.round(d.getMinutes() / 5) * 5; d.setMinutes(m); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
+// 表記ゆれを吸収した比較用キー（全角半角・大文字小文字・空白・記号）
+const norm = s => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[\s\-_・.／/]/g, "");
+// 数値入力：全角数字・小数点カンマも受け付ける
+function parseNum(v){
+  const s = String(v ?? "").normalize("NFKC").trim().replace(",", ".");
+  if (s === "") return null;
+  const n = Number(s);
+  return isFinite(n) ? n : null;
+}
+const fmtNum = (v, d = 0) => v === null || v === undefined || !isFinite(v) ? "" : (d ? Number(v).toFixed(d) : String(Math.round(v * 100) / 100));
+const WD = ["日", "月", "火", "水", "木", "金", "土"];
+function fmtDate(r){
+  if (!r.date) return "日付なし";
+  const [y, m, d] = r.date.split("-").map(Number);
+  const wd = WD[new Date(y, m - 1, d).getDay()];
+  return `${y}/${m}/${d}（${wd}）${r.time ? " " + r.time : ""}`;
+}
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2200); }
+const ratioOf = (f, r) => (f > 0 && r > 0) ? r / f : null;
+function airDensity(T, RH, p){
+  if (T === null || RH === null || p === null) return null;
+  const es = 6.112 * Math.exp(17.67 * T / (T + 243.5));
+  const pv = RH / 100 * es, pd = p - pv;
+  return (pd * 100) / (287.05 * (T + 273.15)) + (pv * 100) / (461.5 * (T + 273.15));
+}
+const WHEELS = [["FL", "左前"], ["FR", "右前"], ["RL", "左後"], ["RR", "右後"]];
+const PFIELDS = WHEELS.flatMap(([w]) => ["p" + w + "c", "p" + w + "h"]);
+const NUMF = ["gearF", "gearR", "tireHeats", "pos", "entrants", "airTemp", "humidity", "pressure", "trackTemp", ...PFIELDS];
+const STYPES = ["練習", "予選", "ヒート1", "ヒート2", "プレファイナル", "決勝", "テスト"];
+const WEATHERS = ["晴れ", "曇り", "雨", "霧", "雪", "雷雨"];
+const SURFACES = ["ドライ", "ハーフ", "ウェット"];
+const CLIPS = ["1", "2", "3", "4", "5"];
+const isMax = c => /max/i.test(c || "");
+
+/* =========================================================
+   データ
+   ========================================================= */
+let records = [];
+const DEFAULTS = {
+  circuits: [
+    { name:"もてぎ", lat:36.533, lon:140.227 }, { name:"鈴鹿", lat:34.843, lon:136.531 },
+    { name:"APG", lat:35.285, lon:138.925 }, { name:"SUGO", lat:38.148, lon:140.773 },
+    { name:"瑞浪", lat:35.41525, lon:137.28556 },
+  ],
+  classes: ["OK", "OK-J", "OK-N", "FS-125", "X30 Senior", "X30 Junior", "Senior MAX", "MAX Masters", "Junior MAX", "Mini MAX", "Micro MAX", "YAMAHA SS", "YAMAHA スーパーSS", "KZ2"],
+  tires: ["MOJO D5", "MOJO D2", "MOJO W5（レイン）", "ブリヂストン", "DUNLOP SL6", "DUNLOP SL22", "DUNLOP SLFD", "ヨコハマ", "LeCont", "Vega", "Komet"],
+  frames: ["birelART", "Kosmic", "Tony Kart", "EXPRIT", "CRG", "Praga", "Sodi", "FA Kart", "OTK"],
+};
+let settings = { circuits: DEFAULTS.circuits.slice(), classes: DEFAULTS.classes.slice(), tires: DEFAULTS.tires.slice(), drivers: [], lastExport: null, filters: {} };
+let storageOK = true, persisted = null, undoInfo = null;
+const alive = () => records.filter(r => !r.deleted);
+const sortKey = r => (r.date || "0000-00-00") + "T" + (r.time || "00:00") + "|" + String(r.created || 0).padStart(15, "0");
+const sorted = list => list.slice().sort((a, b) => sortKey(b) < sortKey(a) ? -1 : sortKey(b) > sortKey(a) ? 1 : 0);
+const driverName = id => { const d = settings.drivers.find(x => x.id === id); return d ? d.name : ""; };
+
+function blankRecord(){
+  const r = { id: uuid(), schema: SCHEMA, created: Date.now(), updatedAt: Date.now(), deleted: false,
+    date: localDate(), time: nowTime(), circuit: "", driverId: "", driver: "", className: "", tire: "", stype: "",
+    gearF: null, gearR: null, tireHeats: null, jet: "", engine: "", frame: "",
+    airTemp: null, humidity: null, pressure: null, trackTemp: null, weather: "", surface: "", wxSource: "",
+    clip: "", carbLo: "", carbHi: "",
+    best: "", topBest: "", pos: null, entrants: null, memo: "" };
+  PFIELDS.forEach(f => r[f] = null);
+  return r;
+}
+// サーキット名の変更（古い名前 → 新しい名前）
+const CIRCUIT_RENAME = { "APG御殿場": "APG", "FESTIKA瑞浪": "瑞浪" };
+const circName = n => CIRCUIT_RENAME[n] || n;
+// タイヤ名の変更（古い名前 → 新しい名前）
+const TIRE_RENAME = { "DUNLOP FD": "DUNLOP SLFD" };
+const tireName = n => TIRE_RENAME[n] || n;
+function fixCircuitList(list){
+  const out = [];
+  (list || []).forEach(c => {
+    if (!c || !c.name) return;
+    const name = circName(c.name), ex = out.find(x => x.name === name);
+    if (ex){ if (ex.lat == null && c.lat != null){ ex.lat = c.lat; ex.lon = c.lon; } }
+    else out.push(Object.assign({}, c, { name }));
+  });
+  return out;
+}
+function normalizeRecord(r){
+  const b = blankRecord();
+  const x = Object.assign(b, r);
+  NUMF.forEach(f => { if (x[f] !== null && typeof x[f] !== "number") x[f] = parseNum(x[f]); });
+  if (!x.id) x.id = uuid();
+  x.circuit = circName(x.circuit); x.tire = tireName(x.tire);
+  x.created = x.created || Date.now(); x.updatedAt = x.updatedAt || x.created;
+  return x;
+}
+
+/* =========================================================
+   保存（IndexedDB）
+   ========================================================= */
+let dbP = null;
+function db(){
+  if (!dbP) dbP = new Promise((res, rej) => {
+    if (!("indexedDB" in window)) return rej(new Error("IndexedDBが使えません"));
+    const r = indexedDB.open("setupNoteV1", 1);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("records")) d.createObjectStore("records", { keyPath: "id" }); if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("他のタブで使用中です"));
+  });
+  return dbP;
+}
+const reqP = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const txDone = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("中断")); });
+async function kvGet(k){ const d = await db(); return reqP(d.transaction("kv").objectStore("kv").get(k)); }
+async function kvSet(k, v){ const d = await db(); const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); return txDone(tx); }
+async function kvDel(k){ const d = await db(); const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").delete(k); return txDone(tx); }
+async function putRecords(list){ const d = await db(); const tx = d.transaction("records", "readwrite"); const st = tx.objectStore("records"); list.forEach(x => st.put(x)); return txDone(tx); }
+async function replaceAll(list){ const d = await db(); const tx = d.transaction("records", "readwrite"); const st = tx.objectStore("records"); st.clear(); list.forEach(x => st.put(x)); return txDone(tx); }
+function setSaveState(t, err = false){ const e = $("saveState"); e.textContent = t; e.classList.toggle("err", err); }
+async function saveRecord(r){
+  try { await putRecords([r]); setSaveState("保存済み"); return true; }
+  catch (e){ setSaveState("保存に失敗：" + (e && e.name === "QuotaExceededError" ? "容量不足" : (e && e.message || e)), true); return false; }
+}
+async function saveSettings(){ if (storageOK) try { await kvSet("settings", settings); } catch (e){} }
+async function saveUndo(label){
+  if (!storageOK) return;
+  try { await kvSet("undo", { label, at: Date.now(), records: records.slice() }); undoInfo = { label }; } catch (e){}
+  renderUndo();
+}
+function renderUndo(){ const b = $("btnUndo"); b.hidden = !undoInfo; if (undoInfo) b.textContent = `元に戻す（${undoInfo.label}）`; }
+$("btnUndo").addEventListener("click", async () => {
+  const u = await kvGet("undo").catch(() => null); if (!u) return;
+  if (!confirm(`「${u.label}」の前の状態に戻します。よろしいですか？`)) return;
+  const cur = records.slice();
+  records = (u.records || []).map(normalizeRecord);
+  await kvSet("undo", { label: "元に戻す", at: Date.now(), records: cur }); undoInfo = { label: "元に戻す" };
+  await replaceAll(records); renderAll(); toast("元に戻しました");
+});
+
+/* =========================================================
+   画面切り替え
+   ========================================================= */
+let view = "look";
+function show(v){
+  view = v;
+  ["look", "edit", "settings"].forEach(x => $("view-" + x).hidden = x !== v);
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  $("lookBar").hidden = v !== "look";
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.view === "edit"){ if (!editing) openEditor(null); else show("edit"); }
+  else show(b.dataset.view);
+}));
+
+/* =========================================================
+   選択リスト（サーキット・ドライバー・クラス・タイヤ）
+   ========================================================= */
+function listValues(kind){
+  if (kind === "circuits") return settings.circuits.map(c => c.name);
+  if (kind === "drivers") return settings.drivers.map(d => d.id);
+  return settings[kind];
+}
+function listLabel(kind, v){ return kind === "drivers" ? driverName(v) || "(削除されたドライバー)" : v; }
+function fillSelect(sel, kind, value){
+  const vals = listValues(kind).slice();
+  if (value && !vals.includes(value)) vals.push(value);
+  sel.innerHTML = `<option value="">選択</option>` + vals.map(v => `<option value="${esc(v)}">${esc(listLabel(kind, v))}</option>`).join("") + `<option value="__add__">＋ 追加…</option>`;
+  sel.value = value || "";
+}
+function addToList(kind){
+  if (kind === "circuits"){
+    const name = (prompt("サーキット名") || "").trim(); if (!name) return null;
+    const ll = prompt("緯度, 経度（天気の自動取得用。空欄でも可）", "") || "";
+    const n = (ll.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+    if (!settings.circuits.some(c => c.name === name)) settings.circuits.push({ name, lat: n.length >= 2 ? n[0] : null, lon: n.length >= 2 ? n[1] : null });
+    saveSettings(); return name;
+  }
+  if (kind === "drivers"){
+    const name = (prompt("ドライバーの名前（漢字のフルネーム）") || "").trim(); if (!name) return null;
+    const ex = settings.drivers.find(d => [d.name, d.alias, d.fullName].some(k => k && norm(k) === norm(name))); if (ex) return ex.id;
+    const alias = (prompt("別名（ローマ字など。ロガーとの突き合わせ用。空欄でも可）", "") || "").trim();
+    const d = { id: uuid(), name, fullName: name, alias, updatedAt: Date.now() }; settings.drivers.push(d); saveSettings(); return d.id;
+  }
+  const label = kind === "classes" ? "クラス名" : "タイヤ（例：MOJO D5）";
+  const name = (prompt(label) || "").trim(); if (!name) return null;
+  const ex = settings[kind].find(v => norm(v) === norm(name)); if (ex) return ex;
+  settings[kind].push(name); saveSettings(); return name;
+}
+function ensureInList(kind, v){
+  if (!v) return;
+  if (kind === "circuits"){ if (!settings.circuits.some(c => c.name === v)) settings.circuits.push({ name: v, lat: null, lon: null }); return; }
+  if (!settings[kind].some(x => norm(x) === norm(v))) settings[kind].push(v);
+}
+function driverIdFor(name){
+  const n = norm(name); if (!n) return "";
+  let d = settings.drivers.find(x => [x.name, x.alias, x.fullName].some(k => k && norm(k) === n));
+  if (!d){ d = { id: uuid(), name: String(name).trim(), alias: "" }; settings.drivers.push(d); }
+  return d.id;
+}
+
+/* =========================================================
+   現在地・天気
+   ========================================================= */
+function getPosition(){
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res(p.coords), () => res(null), { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 });
+  });
+}
+function distKm(a, b, c, d){ const R = 6371, r = Math.PI / 180; const x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+async function nearestCircuit(){
+  const p = await getPosition(); if (!p) return null;
+  let best = null;
+  settings.circuits.forEach(c => { if (c.lat == null || c.lon == null) return; const k = distKm(p.latitude, p.longitude, c.lat, c.lon); if (k < 5 && (!best || k < best.k)) best = { name: c.name, k }; });
+  return best;
+}
+function wmoText(c){
+  if (c == null) return "";
+  if (c <= 1) return "晴れ"; if (c <= 3) return "曇り"; if (c === 45 || c === 48) return "霧";
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "雨";
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "雪";
+  if (c >= 95) return "雷雨"; return "";
+}
+async function fetchWeather(circuit, date, time){
+  const c = settings.circuits.find(x => x.name === circuit);
+  if (!c || c.lat == null) return { err: "サーキットの緯度・経度が未登録のため、天気を自動取得できません（設定で登録できます）" };
+  const hour = time ? Math.min(23, parseInt(time, 10) || 0) : 12;
+  const diff = Math.round((Date.parse(localDate()) - Date.parse(date)) / 86400000);
+  if (diff < -15) return { err: "16日以上先の日付は取得できません" };
+  const q = `latitude=${c.lat}&longitude=${c.lon}&hourly=temperature_2m,relative_humidity_2m,surface_pressure,weather_code&timezone=auto&start_date=${date}&end_date=${date}`;
+  const urls = [];
+  if (diff <= 85) urls.push("https://api.open-meteo.com/v1/forecast?" + q);
+  if (diff >= 2) urls.push("https://archive-api.open-meteo.com/v1/archive?" + q);
+  let net = false;
+  for (const u of urls){
+    try {
+      const r = await fetch(u); if (!r.ok) continue;
+      const h = (await r.json()).hourly; if (!h || !h.time) continue;
+      let i = h.time.indexOf(`${date}T${pad2(hour)}:00`); if (i < 0) i = Math.min(hour, h.time.length - 1);
+      if (h.temperature_2m[i] == null || h.surface_pressure[i] == null) continue;
+      return { t: Math.round(h.temperature_2m[i] * 10) / 10, rh: Math.round(h.relative_humidity_2m[i]), p: Math.round(h.surface_pressure[i] * 10) / 10, w: wmoText(h.weather_code[i]), src: `Open-Meteo ${date.slice(5).replace("-", "/")} ${hour}時` };
+    } catch (e){ net = true; }
+  }
+  return { err: net ? "電波が無いため未取得です。電波のある所で「天気を再取得」を押してください" : "この日時の天気データがありませんでした" };
+}
+
+// 天気が空の記録（取り込んだ過去の記録など）に、日付とサーキットから天気を入れる
+let wxFilling = false;
+async function fillMissingWeather(){
+  if (wxFilling || !storageOK) return; wxFilling = true;
+  try {
+    const today = localDate();
+    const todo = sorted(alive()).filter(r => r.date && r.date <= today && r.circuit && r.airTemp == null && r.humidity == null && r.pressure == null
+      && settings.circuits.some(c => c.name === r.circuit && c.lat != null) && !(editing && editing.rec.id === r.id)).slice(0, 40);
+    let n = 0;
+    for (const r of todo){
+      const w = await fetchWeather(r.circuit, r.date, r.time);
+      if (w.err){ if (w.err.startsWith("電波")) break; continue; }
+      const cur = records.find(x => x.id === r.id);
+      if (!cur || cur.airTemp != null || cur.humidity != null || cur.pressure != null) continue;
+      cur.airTemp = w.t; cur.humidity = w.rh; cur.pressure = w.p;
+      if (!cur.weather && w.w) cur.weather = w.w;
+      cur.wxSource = w.src + (cur.time ? "" : "（時刻不明のため正午の値）"); cur.updatedAt = Date.now();
+      await saveRecord(cur); n++;
+    }
+    if (n){ renderLook(); toast(`過去の記録 ${n}件に、その日の気温・天気を入れました`); }
+  } finally { wxFilling = false; }
+}
+window.addEventListener("online", () => fillMissingWeather());
+
+/* =========================================================
+   記録する（入力フォーム）
+   ========================================================= */
+let editing = null;   // { rec, isNew, touched:Set, autoPref:{}, notes:{} }
+const F = f => document.querySelector(`#view-edit [data-f="${f}"]`);
+
+// 前回の記録（同じサーキット×クラス → 同じクラス）
+function refRecord(rec){
+  const list = sorted(alive().filter(r => r.id !== rec.id));
+  if (rec.circuit && rec.className){ const r = list.find(x => x.circuit === rec.circuit && norm(x.className) === norm(rec.className)); if (r) return { r, why: "このサーキット×クラスの前回" }; }
+  if (rec.className){ const r = list.find(x => norm(x.className) === norm(rec.className)); if (r) return { r, why: "このクラスの前回（別サーキット）" }; }
+  return null;
+}
+function crossHTML(title, cls, cell){
+  return `<div class="cross ${cls}"><div class="ttl">${title}</div><div class="front">▲ 前</div><div class="q">${WHEELS.map(([w, n]) => `<div class="pc">${cell(w, n)}</div>`).join("")}</div></div>`;
+}
+function buildCar(){
+  const inp = (w, n, p) => `<input type="text" inputmode="decimal" data-f="p${w}${p}" data-p="${p}" aria-label="${n} ${p === "c" ? "コールド" : "ホット"}" autocomplete="off">`;
+  $("car").innerHTML = crossHTML("コールド", "cold", (w, n) => inp(w, n, "c") + `<span class="rise"></span>`) + `<div class="arr">→</div>`
+    + crossHTML("ホット", "hot", (w, n) => inp(w, n, "h") + `<span class="rise" id="rise${w}"></span>`);
+}
+function buildChips(){
+  const sets = { stype: STYPES, weather: WEATHERS, surface: SURFACES, clip: CLIPS };
+  document.querySelectorAll("#view-edit [data-chips]").forEach(box => {
+    const k = box.dataset.chips, cur = editing.rec[k];
+    const vals = sets[k].slice(); if (cur && !vals.includes(cur)) vals.push(cur);
+    box.innerHTML = vals.map(v => `<button type="button" class="chip ${v === cur ? "on" : ""}" data-v="${esc(v)}">${esc(k === "clip" ? v + "段目" : v)}</button>`).join("");
+  });
+}
+function buildDriverChips(){
+  const recent = [];
+  sorted(alive()).forEach(r => { if (r.driverId && !recent.includes(r.driverId) && driverName(r.driverId)) recent.push(r.driverId); });
+  $("driverChips").innerHTML = recent.slice(0, 5).map(id => `<button type="button" class="chip ${id === editing.rec.driverId ? "on" : ""}" data-driver="${esc(id)}">${esc(driverName(id))}</button>`).join("");
+}
+function buildDatalists(){
+  const uniq = (arr) => [...new Map(arr.filter(Boolean).map(v => [norm(v), v])).values()];
+  $("dlEngine").innerHTML = uniq(alive().map(r => r.engine)).map(v => `<option value="${esc(v)}">`).join("");
+  $("dlFrame").innerHTML = uniq(DEFAULTS.frames.concat(alive().map(r => r.frame))).map(v => `<option value="${esc(v)}">`).join("");
+}
+// レコード → 入力欄
+// キャブ Lo・Hi は時計の読み方（1回転＝1h＝60m）。"2h05m" の形で保存
+const HM_F = ["carbLo", "carbHi"];
+function parseHM(v){
+  const s = String(v ?? "").trim().toLowerCase().replace(/\s+/g, ""); if (!s) return null;
+  let m;
+  if ((m = s.match(/^(\d+)h(?:(\d+)m?)?$/))) return { h: +m[1], m: +(m[2] || 0) };
+  if ((m = s.match(/^(\d+)m$/))) return { h: Math.floor(+m[1] / 60), m: +m[1] % 60 };
+  if ((m = s.match(/^(\d+):(\d+)$/))) return { h: +m[1], m: +m[2] };
+  if ((m = s.match(/^\d+(\.\d+)?$/))){ const t = Math.round(parseFloat(s) * 60); return { h: Math.floor(t / 60), m: t % 60 }; }   // 回転数で入っていた値
+  return null;
+}
+const fmtHM = o => o ? `${o.h}h${pad2(o.m)}m` : "";
+function writeHM(f){
+  const box = document.querySelector(`#view-edit [data-hmbox="${f}"]`); if (!box) return;
+  const o = parseHM(editing.rec[f]);
+  const hs = [0, 1, 2, 3, 4, 5], ms = Array.from({ length: 12 }, (_, i) => i * 5);
+  if (o && !hs.includes(o.h)) hs.push(o.h);
+  if (o && !ms.includes(o.m)){ ms.push(o.m); ms.sort((a, b) => a - b); }
+  const opt = (list, cur, fmt) => `<option value="">-</option>` + list.map(x => `<option value="${x}" ${o && x === cur ? "selected" : ""}>${fmt(x)}</option>`).join("");
+  box.innerHTML = `<select data-hm="${f}" data-u="h" aria-label="${f === "carbLo" ? "Lo" : "Hi"} 時">${opt(hs, o && o.h, x => x)}</select><span>h</span>`
+    + `<select data-hm="${f}" data-u="m" aria-label="${f === "carbLo" ? "Lo" : "Hi"} 分">${opt(ms, o && o.m, pad2)}<option value="__in__">手入力…</option></select><span>m</span>`;
+}
+function onHMChange(sel){
+  const f = sel.dataset.hm, box = sel.parentElement;
+  const h = box.querySelector('[data-u="h"]').value;
+  let m = box.querySelector('[data-u="m"]').value;
+  if (m === "__in__"){   // 5m刻みで合わない時は分を直接入れる
+    const cur = parseHM(editing.rec[f]);
+    const v = prompt(`${f === "carbLo" ? "Lo" : "Hi"} の m（0〜59）`, cur ? String(cur.m) : "");
+    const n = v === null ? NaN : Number(String(v).trim().replace(/m$/i, ""));
+    if (!Number.isInteger(n) || n < 0 || n > 59){ if (v !== null && v.trim() !== "") toast("0〜59の数字を入れてください"); writeHM(f); return; }
+    m = String(n);
+  }
+  editing.rec[f] = h === "" && m === "" ? "" : fmtHM({ h: +(h || 0), m: +(m || 0) });
+  editing.touched.add(f); delete editing.notes[f];
+  writeHM(f); saveDraft();
+}
+function writeField(f){
+  if (HM_F.includes(f)) return writeHM(f);
+  const el = F(f); if (!el) return;
+  const v = editing.rec[f];
+  if (el.tagName === "SELECT") fillSelect(el, el.dataset.list, v);
+  else if (editing.autoPref[f] !== undefined) el.value = editing.autoPref[f];
+  else el.value = NUMF.includes(f) ? fmtNum(v) : (v ?? "");
+}
+// たたんだ項目の1行要約
+function updateSummaries(){
+  const r = editing.rec, j = a => a.filter(x => x !== "" && x != null).join("・");
+  const miss = [["circuit", "サーキット"], ["driverId", "ドライバー"], ["className", "クラス"]].filter(([f]) => !r[f]).map(([, n]) => n);
+  const d = r.date ? r.date.slice(5).replace("-", "/").replace(/^0/, "").replace("/0", "/") : "";
+  $("sumBasic").innerHTML = esc(j([d + (r.time ? " " + r.time : ""), r.circuit, driverName(r.driverId) || r.driver, r.className, r.tire]))
+    + (miss.length ? `　<span class="warn">${esc(miss.join("・"))}を選んでください</span>` : "");
+  const wx = j([r.weather, r.airTemp != null ? fmtNum(r.airTemp) + "℃" : "", r.humidity != null ? "湿度" + fmtNum(r.humidity) + "%" : "", r.trackTemp != null ? "路面" + fmtNum(r.trackTemp) + "℃" : ""]);
+  $("sumWx").innerHTML = wx ? esc(wx) : `<span class="warn">${esc($("wxStatus").textContent.includes("取得中") ? "取得中…" : "未取得（開くと再取得できます）")}</span>`;
+  $("sumResult").textContent = j([r.best ? "ベスト " + r.best : "", r.pos != null ? fmtNum(r.pos) + "位" + (r.entrants != null ? "/" + fmtNum(r.entrants) + "台" : "") : ""]) || "あとで入力";
+  $("sumCar").textContent = j([r.tireHeats != null ? fmtNum(r.tireHeats) + "ヒート目" : "", r.engine, r.frame]) || "未入力";
+}
+function writeAll(){ document.querySelectorAll("#view-edit [data-f]").forEach(el => writeField(el.dataset.f)); HM_F.forEach(writeHM); buildChips(); buildDriverChips(); updateCarb(); refreshDerived(); }
+// キャブ欄：MAXクラスはジェット（100の位の1を最初から入れておく）とクリップ、それ以外はLo・Hi
+function updateCarb(){
+  if (!editing) return;
+  const r = editing.rec, c = r.className, max = isMax(c), el = F("jet");
+  $("carbHint").hidden = !!c; $("carbMax").hidden = !c || !max; $("carbStd").hidden = !c || max;
+  if (max && !r.jet && !editing.touched.has("jet")){ editing.autoPref.jet = "1"; el.value = "1"; el.classList.add("auto"); }
+  else if (!max && editing.autoPref.jet !== undefined){ delete editing.autoPref.jet; el.value = r.jet || ""; el.classList.remove("auto"); }
+}
+// 自動で値を入れる（手で触った欄は上書きしない）
+function setAuto(f, v, note){
+  if (editing.touched.has(f)) return false;
+  if (v === undefined || v === null || v === "") return false;
+  editing.rec[f] = v; writeField(f);
+  if (note) editing.notes[f] = note;
+  return true;
+}
+function applyDriver(){
+  const r = editing.rec; if (!r.driverId) return;
+  const last = sorted(alive()).find(x => x.driverId === r.driverId && x.id !== r.id);
+  if (!last) return;
+  setAuto("className", last.className, "クラス：このドライバーの前回");
+  setAuto("engine", last.engine); setAuto("frame", last.frame);
+}
+function applyClass(){
+  const r = editing.rec; if (!r.className) return;
+  const last = sorted(alive()).find(x => norm(x.className) === norm(r.className) && x.tire && x.id !== r.id);
+  if (last) setAuto("tire", last.tire, "タイヤ：このクラスで最後に使ったもの");
+}
+function applyRef(){
+  const ref = refRecord(editing.rec);
+  editing.ref = ref;
+  if (ref && editing.isNew && !editing.copied){
+    setAuto("gearF", ref.r.gearF, `ギア：${ref.why}`); setAuto("gearR", ref.r.gearR);
+    setAuto("jet", ref.r.jet); setAuto("carbLo", ref.r.carbLo); setAuto("carbHi", ref.r.carbHi);
+    if (ref.r.clip && !editing.touched.has("clip")){ editing.rec.clip = ref.r.clip; buildChips(); }
+    if (ref.r.jet && editing.autoPref.jet !== undefined){ delete editing.autoPref.jet; F("jet").classList.remove("auto"); writeField("jet"); }
+  }
+  // 前回の値は薄い文字で表示
+  PFIELDS.forEach(f => { const el = F(f); if (el) el.placeholder = ref && ref.r[f] != null ? fmtNum(ref.r[f]) : ""; });
+  $("prevInfo").textContent = ref ? `前回：${fmtDate(ref.r)}・${driverName(ref.r.driverId) || "-"}${ref.r.circuit !== editing.rec.circuit ? "・" + ref.r.circuit : ""}` : "前回の記録はありません";
+  $("btnPrevCold").disabled = !ref || !WHEELS.some(([w]) => ref.r["p" + w + "c"] != null);
+  refreshDerived();
+}
+let wxTimer = null;
+function scheduleWeather(force = false){ clearTimeout(wxTimer); wxTimer = setTimeout(() => autoWeather(force), 500); }
+async function autoWeather(force = false){
+  if (!editing) return;
+  const r = editing.rec, wxF = ["airTemp", "humidity", "pressure", "weather"];
+  if (!r.circuit || !r.date){ $("wxStatus").textContent = "サーキットと日付を入れると天気を自動で取得します"; return; }
+  if (!force && wxF.every(f => editing.touched.has(f))) return;
+  $("wxStatus").textContent = "天気を取得中…"; updateSummaries();
+  const key = r.circuit + r.date + r.time;
+  const w = await fetchWeather(r.circuit, r.date, r.time);
+  if (!editing || editing.rec.circuit + editing.rec.date + editing.rec.time !== key) return;   // 取得中に条件が変わった
+  if (w.err){ $("wxStatus").innerHTML = `<span class="warn">${esc(w.err)}</span>`; if (!r.wxSource) r.wxSource = "未取得"; updateSummaries(); return; }
+  if (force) wxF.forEach(f => editing.touched.delete(f));
+  setAuto("airTemp", w.t); setAuto("humidity", w.rh); setAuto("pressure", w.p);
+  if (w.w && !editing.touched.has("weather")){ r.weather = w.w; buildChips(); }
+  r.wxSource = w.src;
+  editing.notes.wx = `天気：${w.src}`;
+  $("wxStatus").textContent = `自動取得：${w.src}（現地で測った値があれば上書きしてください）`;
+  refreshDerived(); saveDraft();
+}
+function refreshDerived(){
+  if (!editing) return;
+  updateCarb(); updateSummaries();
+  const r = editing.rec;
+  // ギア比
+  const ra = ratioOf(r.gearF, r.gearR);
+  const prev = editing.ref ? ratioOf(editing.ref.r.gearF, editing.ref.r.gearR) : null;
+  $("ratio").innerHTML = ra !== null
+    ? `<div class="s">ギア比</div><div class="v">${ra.toFixed(3)}</div><div class="s">${r.gearR} ÷ ${r.gearF}${prev !== null ? `　／　前回 ${editing.ref.r.gearF}×${editing.ref.r.gearR}（${prev.toFixed(3)}）` : ""}</div>`
+    : `<div class="s">フロントとリアの丁数を入れるとギア比を表示します</div>`;
+  // 上昇幅
+  WHEELS.forEach(([w]) => { const c = r["p" + w + "c"], h = r["p" + w + "h"]; $("rise" + w).textContent = c != null && h != null ? (h - c >= 0 ? "+" : "") + fmtNum(h - c) : ""; });
+  // 空気密度
+  const rho = airDensity(r.airTemp, r.humidity, r.pressure);
+  const pr = editing.ref ? airDensity(editing.ref.r.airTemp, editing.ref.r.humidity, editing.ref.r.pressure) : null;
+  $("density").innerHTML = rho !== null ? `空気密度 <b>${rho.toFixed(3)}</b> kg/m³（標準大気比 ${(rho / 1.225 * 100).toFixed(1)}%）` + (pr !== null ? `　前回比 ${rho - pr >= 0 ? "+" : "−"}${Math.abs((rho - pr) / pr * 100).toFixed(1)}%` : "") : "";
+  // 入力値の範囲チェック（保存は止めない）
+  PFIELDS.forEach(f => { const v = r[f]; F(f).classList.toggle("bad", v !== null && (v < 20 || v > 250)); });
+  ["gearF", "gearR"].forEach(f => { const v = r[f]; F(f).classList.toggle("bad", v !== null && (v < 5 || v > 120)); });
+  // 自動入力の説明
+  const notes = Object.values(editing.notes);
+  $("autoNote").hidden = !notes.length;
+  $("autoNote").textContent = "自動入力：" + notes.join("　／　");
+}
+// 新規・編集を開く
+async function openEditor(rec, opts = {}){
+  const isNew = !rec;
+  const r = isNew ? blankRecord() : normalizeRecord(JSON.parse(JSON.stringify(rec)));
+  editing = { rec: r, isNew, touched: new Set(), autoPref: {}, notes: {}, copied: !!opts.base, ref: null };
+  $("editTitle").textContent = isNew ? (opts.base ? "前回をもとに新規記録" : "新しい記録") : "記録の編集";
+  $("btnDelete").hidden = isNew;
+  buildCar(); buildDatalists();
+  if (isNew){
+    const last = sorted(alive())[0];
+    if (opts.base){
+      const b = opts.base;
+      ["circuit", "driverId", "driver", "className", "tire", "engine", "frame", "gearF", "gearR", "jet", "clip", "carbLo", "carbHi", "tireHeats", "pFLc", "pFRc", "pRLc", "pRRc"].forEach(f => { r[f] = b[f]; });
+      editing.notes.base = `${fmtDate(b)} の記録をもとにしています`;
+    } else if (last){
+      r.circuit = settings.filters.circuit || last.circuit; editing.notes.circuit = "サーキット：前回";
+      r.driverId = last.driverId; editing.notes.driver = "ドライバー：前回";
+    } else if (settings.filters.circuit) r.circuit = settings.filters.circuit;
+  }
+  writeAll();
+  if (isNew && !opts.base){ applyDriver(); applyClass(); }
+  applyRef();
+  $("secBasic").open = !(r.circuit && r.driverId && r.className);
+  $("secWx").open = false; $("secResult").open = false; $("secCar").open = false;
+  show("edit");
+  if (opts.focus){ const el = F(opts.focus); if (el) setTimeout(() => { el.focus(); el.scrollIntoView({ block: "center" }); }, 50); }
+  if (isNew){
+    scheduleWeather();
+    // 現在地から一番近いサーキット（位置情報が使えるとき）
+    if (!opts.base) nearestCircuit().then(n => {
+      if (!n || !editing || editing.rec !== r || editing.touched.has("circuit")) return;
+      if (n.name !== r.circuit){ r.circuit = n.name; writeField("circuit"); applyRef(); scheduleWeather(); }
+      editing.notes.circuit = `サーキット：現在地（約${n.k.toFixed(1)}km）`; refreshDerived();
+    });
+  }
+  saveDraft();
+}
+// 入力
+function onFieldInput(el){
+  const f = el.dataset.f, r = editing.rec;
+  if (el.tagName === "SELECT"){
+    if (el.value === "__add__"){ const v = addToList(el.dataset.list); fillSelect(el, el.dataset.list, v || r[f]); if (!v) return; el.value = v; }
+    r[f] = el.value;
+    if (f === "driverId") r.driver = driverName(el.value);
+  } else r[f] = NUMF.includes(f) ? parseNum(el.value) : el.value;
+  editing.touched.add(f); delete editing.notes[f];
+  if (el.dataset.p) onPressureInput(el);
+  if (f === "driverId"){ delete editing.notes.driver; applyDriver(); applyClass(); applyRef(); buildDriverChips(); }
+  if (f === "className"){ applyClass(); applyRef(); updateCarb(); }
+  if (f === "jet") delete editing.autoPref.jet;
+  if (f === "circuit"){ delete editing.notes.circuit; applyRef(); scheduleWeather(); }
+  if (f === "date" || f === "time") scheduleWeather();
+  refreshDerived(); saveDraft();
+}
+// エア圧：2桁入れたら、空いている他の輪に10の位だけ入れる
+function onPressureInput(el){
+  const f = el.dataset.f, g = el.dataset.p;
+  delete editing.autoPref[f];
+  const v = parseNum(el.value);
+  if (v === null || v < 10) return;
+  const pre = String(Math.floor(v / 10));
+  WHEELS.forEach(([w]) => {
+    const o = "p" + w + g; if (o === f) return;
+    const oe = F(o), cur = oe.value.trim();
+    if (cur === "" || (editing.autoPref[o] !== undefined && cur === editing.autoPref[o])){
+      editing.autoPref[o] = pre; oe.value = pre; editing.rec[o] = null; oe.classList.add("auto");
+    }
+  });
+}
+const editView = $("view-edit");
+editView.addEventListener("input", e => { const el = e.target.closest("[data-f]"); if (!el || el.tagName === "SELECT") return; el.classList.remove("auto"); onFieldInput(el); });
+editView.addEventListener("change", e => { const el = e.target.closest("select[data-f]"); if (el) onFieldInput(el); const hm = e.target.closest("select[data-hm]"); if (hm) onHMChange(hm); });
+editView.addEventListener("focusin", e => {
+  const el = e.target; if (!el.dataset || !(el.dataset.p || el.dataset.f === "jet")) return;
+  setTimeout(() => { try { const n = el.value.length; el.setSelectionRange(n, n); } catch (x){} }, 0);
+});
+editView.addEventListener("click", e => {
+  const chip = e.target.closest("[data-chips] .chip");
+  if (chip){
+    const k = chip.parentElement.dataset.chips, v = chip.dataset.v;
+    editing.rec[k] = editing.rec[k] === v ? "" : v; editing.touched.add(k); buildChips(); saveDraft(); return;
+  }
+  const dchip = e.target.closest("[data-driver]");
+  if (dchip){ const el = F("driverId"); el.value = dchip.dataset.driver; onFieldInput(el); return; }
+  const st = e.target.closest("[data-step]");
+  if (st){
+    const f = st.dataset.step, d = Number(st.dataset.d), r = editing.rec;
+    let v = r[f];
+    if (v === null){ v = f === "tireHeats" ? 0 : (editing.ref && editing.ref.r[f]) || (f === "gearF" ? 11 : f === "gearR" ? 80 : 0); if (f === "tireHeats") v += d > 0 ? 0 : 0; }
+    r[f] = Math.max(0, v + d); editing.touched.add(f); writeField(f); refreshDerived(); saveDraft();
+  }
+});
+$("btnPrevCold").addEventListener("click", () => {
+  const ref = editing && editing.ref; if (!ref) return;
+  WHEELS.forEach(([w]) => { const f = "p" + w + "c"; if (ref.r[f] != null){ editing.rec[f] = ref.r[f]; delete editing.autoPref[f]; editing.touched.add(f); writeField(f); F(f).classList.remove("auto"); } });
+  refreshDerived(); saveDraft();
+});
+$("btnWx").addEventListener("click", () => autoWeather(true));
+// 下書き（画面が消えても入力が残る）
+let draftTimer = null;
+function saveDraft(){
+  if (!editing || !storageOK) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => kvSet("draft", { rec: editing.rec, isNew: editing.isNew, touched: [...editing.touched], autoPref: editing.autoPref, notes: editing.notes, copied: editing.copied }).catch(() => {}), 400);
+}
+async function clearDraft(){ clearTimeout(draftTimer); if (storageOK) await kvDel("draft").catch(() => {}); }
+async function closeEditor(){ editing = null; await clearDraft(); renderLook(); show("look"); }
+$("btnCancel").addEventListener("click", async () => {
+  if (editing && editing.touched.size && !confirm("入力した内容を保存せずに閉じますか？")) return;
+  closeEditor();
+});
+$("btnSave").addEventListener("click", async () => {
+  if (!editing) return;
+  const r = editing.rec;
+  Object.keys(editing.autoPref).forEach(f => { r[f] = f === "jet" ? "" : null; });   // 10の位だけの欄は未入力
+  // 新しい記録では、このクラスで使わないキャブ欄（自動で入っただけのもの）を空にする
+  if (editing.isNew && r.className){
+    const drop = isMax(r.className) ? ["carbLo", "carbHi"] : ["jet", "clip"];
+    drop.forEach(f => { if (!editing.touched.has(f)) r[f] = ""; });
+  }
+  r.driver = driverName(r.driverId) || r.driver;
+  r.updatedAt = Date.now(); r.schema = SCHEMA;
+  ensureInList("circuits", r.circuit); ensureInList("classes", r.className); ensureInList("tires", r.tire);
+  const i = records.findIndex(x => x.id === r.id);
+  if (i >= 0) records[i] = r; else records.push(r);
+  if (!(await saveRecord(r))) return;
+  saveSettings();
+  settings.filters = Object.assign({}, settings.filters, { circuit: r.circuit, className: r.className });
+  saveSettings();
+  toast("保存しました");
+  closeEditor();
+});
+$("btnDelete").addEventListener("click", async () => {
+  if (!editing || !confirm("この記録を削除しますか？")) return;
+  await saveUndo("記録の削除");
+  const r = records.find(x => x.id === editing.rec.id); if (!r) return closeEditor();
+  r.deleted = true; r.updatedAt = Date.now();   // 統合時に削除も伝わるよう、印を付けて残す
+  await saveRecord(r); toast("削除しました"); closeEditor();
+});
+$("fabNew").addEventListener("click", () => openEditor(null));
+
+/* =========================================================
+   調べる
+   ========================================================= */
+function fOpts(sel, values, cur, allLabel = "すべて"){
+  const v = values.slice(); if (cur && !v.includes(cur)) v.push(cur);
+  sel.innerHTML = `<option value="">${allLabel}</option>` + v.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
+  sel.value = cur || "";
+}
+function filtered(){
+  const fl = settings.filters;
+  const q = norm(fl.text);
+  return sorted(alive().filter(r =>
+    (!fl.circuit || r.circuit === fl.circuit) &&
+    (!fl.className || norm(r.className) === norm(fl.className)) &&
+    (!fl.tire || norm(r.tire) === norm(fl.tire)) &&
+    (!fl.driverId || r.driverId === fl.driverId) &&
+    (!q || norm([r.engine, r.frame, r.memo, r.jet, r.carbLo, r.carbHi, r.stype, r.weather, r.surface, driverName(r.driverId)].join(" ")).includes(q))));
+}
+function renderFilters(){
+  const fl = settings.filters, a = alive();
+  const circ = [...new Set(settings.circuits.map(c => c.name).concat(a.map(r => r.circuit)).filter(Boolean))];
+  fOpts($("fCircuit"), circ, fl.circuit, "すべてのサーキット");
+  const inC = a.filter(r => !fl.circuit || r.circuit === fl.circuit);
+  const uniq = arr => [...new Map(arr.filter(Boolean).map(v => [norm(v), v])).values()];
+  fOpts($("fClass"), uniq(inC.map(r => r.className)), fl.className);
+  fOpts($("fTire"), uniq(inC.filter(r => !fl.className || norm(r.className) === norm(fl.className)).map(r => r.tire)), fl.tire);
+  const ds = $("fDriver"), dIds = [...new Set(inC.map(r => r.driverId).filter(Boolean))];
+  ds.innerHTML = `<option value="">すべて</option>` + dIds.map(id => `<option value="${esc(id)}">${esc(driverName(id) || "-")}</option>`).join("");
+  ds.value = dIds.includes(fl.driverId) ? fl.driverId : "";
+  $("fText").value = fl.text || "";
+}
+function pressTable(r){
+  const has = WHEELS.some(([w]) => r["p" + w + "c"] != null || r["p" + w + "h"] != null);
+  if (!has) return "";
+  const v = x => x == null ? "-" : fmtNum(x);
+  const rise = w => { const c = r["p" + w + "c"], h = r["p" + w + "h"]; return c != null && h != null ? (h - c >= 0 ? "+" : "") + fmtNum(h - c) : ""; };
+  return `<div class="car pview">${crossHTML("コールド", "cold", w => `<div class="v">${v(r["p" + w + "c"])}</div><span class="rise"></span>`)}<div class="arr">→</div>${crossHTML("ホット", "hot", w => `<div class="v">${v(r["p" + w + "h"])}</div><span class="rise">${rise(w)}</span>`)}</div>`;
+}
+// ラップ "47.505" / "1:02.345" / "47'5" → 秒
+function lapSec(t){
+  if (t == null || t === "") return null;
+  const s = String(t).trim().replace(/[’'′]/g, ".").replace(/[″"]/g, "");
+  const m = s.match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); if (!m) return null;
+  return (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]);
+}
+function gapText(r){
+  const a = lapSec(r.best), b = lapSec(r.topBest);
+  if (a === null || b === null) return r.topBest ? `（トップ ${esc(r.topBest)}）` : "";
+  const g = a - b;
+  return g <= 0.0005 ? `（セッション最速）` : `（トップ ${esc(r.topBest)}、+${g.toFixed(3)}）`;
+}
+function recCard(r, highlight = false){
+  const ra = ratioOf(r.gearF, r.gearR);
+  const rho = airDensity(r.airTemp, r.humidity, r.pressure);
+  const cond = [r.weather, r.airTemp != null ? `気温${fmtNum(r.airTemp)}℃` : "", r.trackTemp != null ? `路面${fmtNum(r.trackTemp)}℃` : "", r.humidity != null ? `湿度${fmtNum(r.humidity)}%` : "", rho !== null ? `空気密度${rho.toFixed(3)}` : "", r.surface].filter(Boolean).join("・");
+  const noHot = WHEELS.every(([w]) => r["p" + w + "h"] == null);
+  return `<div class="card rec ${highlight ? "hl" : ""}" data-id="${esc(r.id)}">
+    ${highlight ? `<div class="tag">最新の記録</div>` : ""}
+    <div class="rh"><b>${esc(fmtDate(r))}</b><span class="sub">${esc(r.stype || "")}</span></div>
+    <div class="meta">${esc([r.circuit, driverName(r.driverId) || r.driver, r.className, r.tire + (r.tireHeats != null ? `（${r.tireHeats}ヒート目）` : "")].filter(x => x && x.trim()).join("　／　"))}</div>
+    ${pressTable(r)}
+    <div class="kvs">
+      <div>ギア <b>${r.gearF != null && r.gearR != null ? `${r.gearF}×${r.gearR}` : "-"}</b>${ra !== null ? `（${ra.toFixed(3)}）` : ""}</div>
+      ${r.jet || r.clip ? `<div>ジェット <b>${esc(r.jet || "-")}</b>${r.clip ? `・クリップ <b>${esc(r.clip)}</b>段目` : ""}</div>` : ""}
+      ${r.carbLo || r.carbHi ? `<div>キャブ Lo <b>${esc(fmtHM(parseHM(r.carbLo)) || r.carbLo || "-")}</b>・Hi <b>${esc(fmtHM(parseHM(r.carbHi)) || r.carbHi || "-")}</b></div>` : ""}
+      ${r.best ? `<div>ベスト <b>${esc(r.best)}</b>${gapText(r)}</div>` : ""}
+      ${r.pos != null ? `<div>順位 <b>${fmtNum(r.pos)}位</b>${r.entrants != null ? `／${fmtNum(r.entrants)}台` : ""}</div>` : ""}
+      ${r.frame || r.engine ? `<div>${esc([r.frame, r.engine].filter(Boolean).join("・"))}</div>` : ""}
+    </div>
+    ${cond ? `<div class="sub small" style="margin-top:6px">${esc(cond)}</div>` : ""}
+    ${r.memo ? `<div class="memo">${esc(r.memo)}</div>` : ""}
+    <div class="row" style="margin-top:10px">
+      ${noHot ? `<button class="mini" data-act="hot">ホット圧を入れる</button>` : ""}
+      <button class="secondary mini" data-act="copy">これをもとに新規</button>
+      <button class="plain mini" data-act="edit">編集</button>
+    </div></div>`;
+}
+let lookLimit = 30;
+function renderLook(){
+  renderFilters();
+  { const fl = settings.filters, a = [fl.className, fl.tire, driverName(fl.driverId), fl.text ? "「" + fl.text + "」" : ""].filter(Boolean);
+    $("sumFilter").textContent = a.length ? a.join("・") : "クラス・タイヤ・ドライバー・キーワード"; }
+  const list = filtered();
+  const fl = settings.filters;
+  const sum = $("lookSummary");
+  if (!alive().length){
+    sum.innerHTML = `<div class="card"><p class="empty" style="margin:0">まだ記録がありません。下の「＋ 新しい記録」から始めてください。ロガー解析で入力したセット記録は「設定・保存」→「ファイルから読み込む」で取り込めます。</p></div>`;
+    $("lookList").innerHTML = ""; return;
+  }
+  if (!list.length){ sum.innerHTML = `<div class="card"><p class="empty" style="margin:0">条件に合う記録はありません。</p></div>`; $("lookList").innerHTML = ""; return; }
+  // ギアの集計
+  const g = new Map();
+  list.forEach(r => { if (r.gearF == null || r.gearR == null) return; const k = `${r.gearF}×${r.gearR}`; const x = g.get(k) || { k, n: 0, last: r, ra: ratioOf(r.gearF, r.gearR) }; x.n++; g.set(k, x); });
+  const gs = [...g.values()].sort((a, b) => b.n - a.n || (sortKey(b.last) > sortKey(a.last) ? 1 : -1)).slice(0, 8);
+  // 上昇幅の平均
+  const rises = WHEELS.map(([w, n]) => { const v = list.filter(r => r["p" + w + "c"] != null && r["p" + w + "h"] != null).map(r => r["p" + w + "h"] - r["p" + w + "c"]); return { n, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, cnt: v.length }; });
+  const title = [fl.circuit, fl.className, fl.tire].filter(Boolean).join(" × ") || "すべての記録";
+  sum.innerHTML = `<div class="card"><h2>${esc(title)}　<span class="sub">${list.length}件</span></h2>
+    ${gs.length ? `<div class="sub small" style="margin-bottom:6px">使ったギア（多い順）</div><div class="gstat">${gs.map(x => `<span><b>${x.k}</b>（${x.ra.toFixed(3)}）${x.n}回・最終 ${esc(x.last.date ? x.last.date.slice(5).replace("-", "/") : "-")}</span>`).join("")}</div>` : ""}
+    ${rises.some(x => x.avg !== null) ? `<div class="sub small" style="margin:12px 0 6px">コールド→ホットの平均上昇（kPa）</div><div class="gstat">${rises.map(x => `<span>${x.n} <b>${x.avg !== null ? (x.avg >= 0 ? "+" : "") + x.avg.toFixed(1) : "-"}</b>${x.cnt ? `（${x.cnt}件）` : ""}</span>`).join("")}</div>` : ""}
+  </div>`;
+  $("lookList").innerHTML = list.slice(0, lookLimit).map((r, i) => recCard(r, i === 0)).join("") +
+    (list.length > lookLimit ? `<div class="row" style="justify-content:center; margin-top:12px"><button class="secondary" id="btnMore">さらに表示（残り${list.length - lookLimit}件）</button></div>` : "");
+}
+["fCircuit", "fClass", "fTire", "fDriver"].forEach(id => $(id).addEventListener("change", () => {
+  const fl = settings.filters;
+  if (id === "fCircuit"){ fl.circuit = $(id).value; }
+  if (id === "fClass") fl.className = $(id).value;
+  if (id === "fTire") fl.tire = $(id).value;
+  if (id === "fDriver") fl.driverId = $(id).value;
+  lookLimit = 30; saveSettings(); renderLook();
+}));
+let textTimer = null;
+$("fText").addEventListener("input", () => { clearTimeout(textTimer); textTimer = setTimeout(() => { settings.filters.text = $("fText").value; saveSettings(); renderLook(); }, 250); });
+$("btnHere").addEventListener("click", async () => {
+  toast("現在地を確認中…");
+  const n = await nearestCircuit();
+  if (!n){ toast("近く（5km以内）に登録済みのサーキットが見つかりません"); return; }
+  settings.filters.circuit = n.name; saveSettings(); renderLook(); toast(`${n.name} を選びました`);
+});
+$("lookList").addEventListener("click", e => {
+  if (e.target.id === "btnMore"){ lookLimit += 30; renderLook(); return; }
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const r = records.find(x => x.id === b.closest(".rec").dataset.id); if (!r) return;
+  if (b.dataset.act === "edit") openEditor(r);
+  if (b.dataset.act === "hot") openEditor(r, { focus: "pFLh" });
+  if (b.dataset.act === "copy") openEditor(null, { base: r });
+});
+
+/* =========================================================
+   保存ファイル（Drive）・読み込み
+   ========================================================= */
+function exportPayload(){
+  return { app: "setup-note", schema: SCHEMA, exportedAt: new Date().toISOString(),
+    settings: { circuits: settings.circuits, classes: settings.classes, tires: settings.tires, drivers: settings.drivers }, records };
+}
+$("btnDrive").addEventListener("click", async () => {
+  const d = new Date();
+  const name = `setup-note-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
+  const blob = new Blob([JSON.stringify(exportPayload())], { type: "application/json" });
+  let done = false;
+  try {
+    const file = new File([blob], name, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file], title: "セット記録ノート" }); done = true; }
+  } catch (e){ if (e && e.name === "AbortError") return; }
+  if (!done){
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast("ファイルを保存しました。Driveのフォルダに入れてください");
+  }
+  settings.lastExport = d.toISOString(); saveSettings(); renderStorage();
+});
+// ロガー解析（v3）のセット記録を取り込む
+function fromLogger(ds){
+  const m = ds.meta || {};
+  const has = m.date || m.circuit || m.className || m.gearF || m.airFLc;
+  if (!has) return null;
+  let best = null;
+  (ds.laps || []).forEach(l => { if (!l.flag && l.total != null && (best === null || l.total < best)) best = l.total; });
+  const fmtLap = t => { const mm = Math.floor(t / 60), s = t - mm * 60; return mm > 0 ? mm + ":" + s.toFixed(3).padStart(6, "0") : s.toFixed(3); };
+  const r = normalizeRecord({
+    id: "lc-" + ds.id, created: ds.created, updatedAt: ds.updatedAt,
+    date: m.date || "", time: m.time || "", circuit: circName(m.circuit || ""), driverId: driverIdFor(ds.name), driver: ds.name || "",
+    className: m.className || "", tire: [m.tireBrand, m.tireType].filter(Boolean).join(" "), stype: m.stype || ds.session || "",
+    gearF: m.gearF, gearR: m.gearR, tireHeats: m.tireHeats, jet: m.jet || "", engine: m.engine || "", frame: m.frame || "",
+    airTemp: m.airTemp, humidity: m.humidity, pressure: m.pressure, trackTemp: m.trackTemp, weather: m.weather || "", surface: m.surface || "",
+    pFLc: m.airFLc, pFLh: m.airFLh, pFRc: m.airFRc, pFRh: m.airFRh, pRLc: m.airRLc, pRLh: m.airRLh, pRRc: m.airRRc, pRRh: m.airRRh,
+    best: best !== null ? fmtLap(best) : "", memo: m.memo || "", source: "ロガー解析",
+  });
+  ensureInList("circuits", r.circuit); ensureInList("classes", r.className); ensureInList("tires", r.tire);
+  return r;
+}
+$("impFile").addEventListener("change", ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    let j;
+    try { j = JSON.parse(String(rd.result)); } catch (e){ alert("ファイルを読み込めませんでした（JSONではありません）"); return; }
+    let incoming = [];
+    if (j && j.app === "setup-note"){
+      if ((j.schema || 1) > SCHEMA){ alert("新しい版で保存されたファイルです。ノートを新しい版にしてから読み込んでください"); return; }
+      const s = j.settings || {};
+      fixCircuitList(s.circuits).forEach(c => { const ex = settings.circuits.find(x => x.name === c.name); if (!ex) settings.circuits.push(c); else if (ex.lat == null && c.lat != null){ ex.lat = c.lat; ex.lon = c.lon; } });
+      (s.classes || []).forEach(v => ensureInList("classes", v)); (s.tires || []).forEach(v => ensureInList("tires", tireName(v)));
+      const remap = {};
+      (s.drivers || []).forEach(d => {
+        if (!d || !d.id) return;
+        // ファイルの方が新しく直されていれば名前ごと入れ替え、そうでなければ空いている欄だけ埋める
+        const fill = x => {
+          if ((d.updatedAt || 0) > (x.updatedAt || 0)){ x.name = d.name || x.name; x.alias = d.alias || x.alias; x.fullName = d.fullName || x.fullName; x.updatedAt = d.updatedAt; }
+          else { if (!x.alias && d.alias) x.alias = d.alias; if (!x.fullName && d.fullName) x.fullName = d.fullName; }
+        };
+        const byId = settings.drivers.find(x => x.id === d.id);
+        if (byId){ fill(byId); return; }
+        const keys = [d.name, d.alias, d.fullName].map(norm).filter(Boolean);
+        const same = settings.drivers.find(x => [x.name, x.alias, x.fullName].map(norm).some(k => k && keys.includes(k)));
+        if (same){ remap[d.id] = same.id; fill(same); }
+        else settings.drivers.push(d);
+      });
+      incoming = (j.records || []).map(normalizeRecord);
+      incoming.forEach(r => { if (remap[r.driverId]) r.driverId = remap[r.driverId]; });
+    } else if (j && j.app === "logger-compare" && Array.isArray(j.datasets)){
+      fixCircuitList(j.settings && j.settings.circuits).forEach(c => { if (c && c.name && !settings.circuits.some(x => x.name === c.name)) settings.circuits.push({ name: c.name, lat: c.lat, lon: c.lon }); });
+      incoming = j.datasets.map(fromLogger).filter(Boolean);
+    } else { alert("このノート、またはロガー解析で保存したファイルではありません"); return; }
+    if (!confirm(`「${f.name}」の記録 ${incoming.filter(r => !r.deleted).length}件を取り込みます。よろしいですか？`)) return;
+    await saveUndo("ファイルの読み込み");
+    let add = 0, upd = 0, keep = 0;
+    incoming.forEach(x => {
+      const i = records.findIndex(r => r.id === x.id);
+      if (i < 0){ records.push(x); add++; }
+      else if ((x.updatedAt || 0) > (records[i].updatedAt || 0)){ records[i] = x; upd++; }
+      else keep++;
+    });
+    try { await replaceAll(records); await saveSettings(); setSaveState("保存済み"); } catch (e){ setSaveState("保存に失敗しました", true); }
+    renderAll();
+    alert(`取り込みました：追加 ${add}件、更新 ${upd}件、こちらの方が新しいため残した ${keep}件`);
+    fillMissingWeather();
+  };
+  rd.readAsText(f);
+});
+$("btnClear").addEventListener("click", async () => {
+  if (!alive().length || !confirm(`すべての記録（${alive().length}件）を消去します。よろしいですか？`)) return;
+  await saveUndo("すべて消去");
+  const t = Date.now(); records.forEach(r => { if (!r.deleted){ r.deleted = true; r.updatedAt = t; } });
+  await replaceAll(records); renderAll(); toast("消去しました");
+});
+
+/* =========================================================
+   設定のリスト
+   ========================================================= */
+function renderLists(){
+  $("listCircuits").innerHTML = settings.circuits.map((c, i) => `<li><span>${esc(c.name)}</span><span class="c">${c.lat != null ? `${(+c.lat).toFixed(4)}, ${(+c.lon).toFixed(4)}` : "位置未登録"}</span><span class="spacer"></span><button class="danger mini" data-del="circuits" data-i="${i}">削除</button></li>`).join("");
+  $("listDrivers").innerHTML = settings.drivers.map((d, i) => `<li><span>${esc(d.name)}</span><span class="c">${esc([d.fullName && norm(d.fullName) !== norm(d.name) ? d.fullName : "", d.alias].filter(Boolean).join("・"))}</span><span class="spacer"></span><button class="plain mini" data-full="${i}">名前</button><button class="plain mini" data-alias="${i}">別名</button><button class="danger mini" data-del="drivers" data-i="${i}">削除</button></li>`).join("") || `<li class="sub">まだ登録がありません（記録の入力画面からも追加できます）</li>`;
+  $("listClasses").innerHTML = settings.classes.map((v, i) => `<li><span>${esc(v)}</span><span class="spacer"></span><button class="danger mini" data-del="classes" data-i="${i}">削除</button></li>`).join("");
+  $("listTires").innerHTML = settings.tires.map((v, i) => `<li><span>${esc(v)}</span><span class="spacer"></span><button class="danger mini" data-del="tires" data-i="${i}">削除</button></li>`).join("");
+}
+$("view-settings").addEventListener("click", e => {
+  const del = e.target.closest("[data-del]");
+  if (del){
+    const k = del.dataset.del, i = Number(del.dataset.i), item = settings[k][i];
+    const label = typeof item === "string" ? item : item.name;
+    if (!confirm(`「${label}」を一覧から削除しますか？（過去の記録は変わりません）`)) return;
+    settings[k].splice(i, 1); saveSettings(); renderLists(); return;
+  }
+  const fu = e.target.closest("[data-full]");
+  if (fu){ const d = settings.drivers[Number(fu.dataset.full)]; const v = prompt(`「${d.name}」の名前（漢字のフルネーム）`, d.fullName || d.name || ""); if (v !== null && v.trim()){ d.name = v.trim(); d.fullName = v.trim(); d.updatedAt = Date.now(); saveSettings(); renderLists(); renderLook(); } return; }
+  const al = e.target.closest("[data-alias]");
+  if (al){ const d = settings.drivers[Number(al.dataset.alias)]; const v = prompt(`「${d.name}」の別名（ローマ字など）`, d.alias || ""); if (v !== null){ d.alias = v.trim(); d.updatedAt = Date.now(); saveSettings(); renderLists(); } }
+});
+$("btnCAdd").addEventListener("click", () => {
+  const name = $("cName").value.trim(), n = ($("cLatLon").value.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+  if (!name){ toast("名前を入れてください"); return; }
+  if ($("cLatLon").value.trim() && (n.length < 2 || Math.abs(n[0]) > 90 || Math.abs(n[1]) > 180)){ toast("「緯度, 経度」の形で入れてください"); return; }
+  const ex = settings.circuits.find(c => c.name === name);
+  if (ex){ if (n.length >= 2){ ex.lat = n[0]; ex.lon = n[1]; } } else settings.circuits.push({ name, lat: n.length >= 2 ? n[0] : null, lon: n.length >= 2 ? n[1] : null });
+  $("cName").value = ""; $("cLatLon").value = ""; saveSettings(); renderLists(); toast(ex ? "更新しました" : "追加しました");
+});
+$("btnDAdd").addEventListener("click", () => {
+  const name = $("dName").value.trim(); if (!name){ toast("名前を入れてください"); return; }
+  if (settings.drivers.some(d => norm(d.name) === norm(name))){ toast("同じ名前が登録済みです"); return; }
+  settings.drivers.push({ id: uuid(), name, fullName: name, alias: $("dAlias").value.trim(), updatedAt: Date.now() }); $("dName").value = ""; $("dAlias").value = ""; saveSettings(); renderLists();
+});
+function addSimple(inputId, kind){
+  const v = $(inputId).value.trim(); if (!v) return;
+  if (settings[kind].some(x => norm(x) === norm(v))){ toast("登録済みです"); return; }
+  settings[kind].push(v); $(inputId).value = ""; saveSettings(); renderLists();
+}
+$("btnClAdd").addEventListener("click", () => addSimple("clName", "classes"));
+$("btnTAdd").addEventListener("click", () => addSimple("tName", "tires"));
+function renderStorage(){
+  const el = $("storageInfo");
+  if (!storageOK){ el.innerHTML = `<span class="warn">この環境では自動保存できません。終わったら必ず「Driveに保存」してください。</span>`; return; }
+  const parts = [`記録 ${alive().length}件`];
+  if (persisted === false) parts.push(`<span class="warn">ブラウザの永続保存が未許可です</span>`);
+  if (!settings.lastExport) parts.push(alive().length ? `<span class="warn">まだDriveに保存していません</span>` : "Driveへの保存：まだありません");
+  else {
+    const days = Math.floor((Date.now() - Date.parse(settings.lastExport)) / 86400000);
+    const d = new Date(settings.lastExport), t = `最終保存 ${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}${days >= 1 ? `（${days}日前）` : ""}`;
+    parts.push(days >= 7 && alive().length ? `<span class="warn">${t}</span>` : t);
+  }
+  el.innerHTML = parts.join("　／　");
+}
+function renderAll(){ renderLook(); renderLists(); renderStorage(); renderUndo(); }
+
+/* =========================================================
+   起動
+   ========================================================= */
+async function init(){
+  let draft = null;
+  try {
+    await db();
+    records = ((await db().then(d => reqP(d.transaction("records").objectStore("records").getAll()))) || []).map(normalizeRecord);
+    const s = await kvGet("settings");
+    if (s) settings = Object.assign(settings, s, { filters: s.filters || {} });
+    // 名前を変えたサーキット（APG・瑞浪）を、保存済みの一覧と記録にも反映
+    if (s && (JSON.stringify(s).match(/APG御殿場|FESTIKA瑞浪/) || settings.tires.some(t => TIRE_RENAME[t]))){
+      settings.circuits = fixCircuitList(settings.circuits);
+      settings.tires = [...new Set(settings.tires.map(tireName))];
+      if (settings.filters.tire) settings.filters.tire = tireName(settings.filters.tire);
+      settings.filters.circuit = circName(settings.filters.circuit);
+      await saveSettings(); await replaceAll(records);
+    }
+    const u = await kvGet("undo"); if (u) undoInfo = { label: u.label };
+    draft = await kvGet("draft");
+    setSaveState("保存済み");
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { persisted = !!p; renderStorage(); }).catch(() => {});
+  } catch (e){
+    storageOK = false; setSaveState("自動保存できません", true);
+    const n = document.createElement("div"); n.className = "notice"; n.textContent = "この環境（プライベートブラウズなど）では自動保存が使えません。終わったら必ず「設定・保存」→「Driveに保存」してください。"; $("notices").appendChild(n);
+  }
+  if (!settings.filters.circuit){ const last = sorted(alive())[0]; if (last) settings.filters.circuit = last.circuit; }
+  document.body.classList.remove("loading");
+  renderAll();
+  // 入力途中の記録があれば戻す
+  if (draft && draft.rec){
+    editing = { rec: normalizeRecord(draft.rec), isNew: draft.isNew, touched: new Set(draft.touched || []), autoPref: draft.autoPref || {}, notes: draft.notes || {}, copied: draft.copied, ref: null };
+    $("editTitle").textContent = draft.isNew ? "新しい記録（入力途中）" : "記録の編集（入力途中）";
+    $("btnDelete").hidden = draft.isNew;
+    buildCar(); buildDatalists(); writeAll(); applyRef();
+    Object.keys(editing.autoPref).forEach(f => F(f).classList.add("auto"));
+    show("edit"); toast("入力途中の記録を戻しました");
+    fillMissingWeather();
+    return;
+  }
+  // 位置情報の許可がすでにあれば、現在地のサーキットを自動で選ぶ
+  try {
+    if (navigator.permissions){
+      const st = await navigator.permissions.query({ name: "geolocation" });
+      if (st.state === "granted"){ const n = await nearestCircuit(); if (n && n.name !== settings.filters.circuit){ settings.filters.circuit = n.name; settings.filters.className = ""; settings.filters.tire = ""; renderLook(); } }
+    }
+  } catch (e){}
+  fillMissingWeather();
+}
+init();
+// 圏外でも起動できるようにする（ネット上に置いた時だけ。PCでファイルを直接開いた時は何もしない）
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
+</script>
+</body>
+</html>
