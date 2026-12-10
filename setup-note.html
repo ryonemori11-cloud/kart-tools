@@ -176,7 +176,8 @@
       <details class="sec" id="secFilter"><summary><span class="st">さらに絞る</span><span class="sv" id="sumFilter"></span></summary>
         <div class="filters">
           <label class="f">クラス<select id="fClass"></select></label>
-          <label class="f">タイヤ<select id="fTire"></select></label>
+          <label class="f">タイヤのメーカー<select id="fTireMaker"></select></label>
+          <label class="f">タイヤの銘柄<select id="fTire"></select></label>
           <label class="f">ドライバー<select id="fDriver"></select></label>
           <label class="f wide">キーワード<input type="search" id="fText" placeholder="フレーム・エンジン・メモなど"></label>
         </div>
@@ -203,7 +204,7 @@
           <div class="chips" id="driverChips"></div>
         </div>
         <label class="f">クラス<select data-f="className" data-list="classes"></select></label>
-        <label class="f">タイヤ<select data-f="tire" data-list="tires"></select></label>
+        <div class="f wide">タイヤ<div class="frow"><select id="tMaker" aria-label="タイヤのメーカー" style="flex:1"></select><select data-f="tire" data-list="tires" aria-label="タイヤの銘柄" style="flex:1"></select></div></div>
       </div>
       </details>
       <div class="f" style="margin-top:12px">セッション<div class="chips" data-chips="stype"></div></div>
@@ -287,7 +288,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：18</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：19</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -366,7 +367,7 @@ const DEFAULTS = {
     { name:"瑞浪", lat:35.41525, lon:137.28556 },
   ],
   classes: ["OK", "OK-J", "OK-N", "FS-125", "X30 Senior", "X30 Junior", "Senior MAX", "MAX Masters", "Junior MAX", "Mini MAX", "Micro MAX", "YAMAHA SS", "YAMAHA スーパーSS", "KZ2"],
-  tires: ["MOJO D5", "MOJO D2", "MOJO W5（レイン）", "MOJO C2", "MOJO CW（レイン）", "ブリヂストン", "DUNLOP SL6", "DUNLOP SL22", "DUNLOP SLFD", "DUNLOP W2（レイン）", "ヨコハマ", "LeCont", "VEGA XH4", "VEGA W6（レイン）", "Vega", "Komet"],
+  tires: ["MOJO D5", "MOJO D2", "MOJO W5（レイン）", "MOJO C2", "MOJO CW（レイン）", "DUNLOP SL6", "DUNLOP SL22", "DUNLOP SLFD", "DUNLOP W2（レイン）", "VEGA XH4", "VEGA W6（レイン）", "Vega", "SHINKO SHO", "SHINKO SHM", "MAXXIS SPORT", "LeCont", "Komet"],
   frames: ["birelART", "Kosmic", "Tony Kart", "EXPRIT", "CRG", "Praga", "Sodi", "FA Kart", "OTK"],
 };
 let settings = { circuits: DEFAULTS.circuits.slice(), classes: DEFAULTS.classes.slice(), tires: DEFAULTS.tires.slice(), drivers: [], lastExport: null, filters: {} };
@@ -392,6 +393,18 @@ const circName = n => CIRCUIT_RENAME[n] || n;
 // タイヤ名の変更（古い名前 → 新しい名前）
 const TIRE_RENAME = { "DUNLOP FD": "DUNLOP SLFD" };
 const tireName = n => TIRE_RENAME[n] || n;
+// タイヤは「メーカー 銘柄」の1つの文字で保存し、画面ではメーカー→銘柄の順に選ぶ
+const TIRE_MAKERS = ["MOJO", "DUNLOP", "VEGA", "SHINKO", "MAXXIS", "LeCont", "Komet", "ブリヂストン", "ヨコハマ"];
+function tireMaker(t){
+  const s = String(t || "").trim(); if (!s) return "";
+  const m = TIRE_MAKERS.find(m => s.toLowerCase().startsWith(m.toLowerCase())); if (m) return m;
+  return s.split(/[\s　]+/)[0];
+}
+function tireModel(t){ const s = String(t || "").trim(), m = tireMaker(s); return s.slice(m.length).trim(); }
+function tireMakers(list){
+  const o = m => { const i = TIRE_MAKERS.indexOf(m); return i < 0 ? 99 : i; };
+  return [...new Set(list.filter(Boolean).map(tireMaker))].sort((a, b) => o(a) - o(b));
+}
 const CLASS_RENAME = { "SLレジェンド": "SSレジェンド" };
 const className = n => CLASS_RENAME[n] || n;
 function fixCircuitList(list){
@@ -480,7 +493,21 @@ function listValues(kind){
   return settings[kind];
 }
 function listLabel(kind, v){ return kind === "drivers" ? driverName(v) || "(削除されたドライバー)" : v; }
+function fillTireSelect(sel, value){
+  const ms = $("tMaker");
+  const maker = value ? tireMaker(value) : (ms.dataset.cur || "");
+  const makers = tireMakers(settings.tires); if (maker && !makers.includes(maker)) makers.push(maker);
+  ms.innerHTML = `<option value="">メーカー</option>` + makers.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join("") + `<option value="__add__">＋ メーカー追加…</option>`;
+  ms.value = maker; ms.dataset.cur = maker;
+  if (!maker){ sel.innerHTML = `<option value="">← 先にメーカー</option>`; sel.value = ""; sel.disabled = true; return; }
+  sel.disabled = false;
+  const vals = settings.tires.filter(t => tireMaker(t) === maker);
+  if (value && !vals.includes(value)) vals.push(value);
+  sel.innerHTML = `<option value="">銘柄</option>` + vals.map(v => `<option value="${esc(v)}">${esc(tireModel(v) || "（銘柄なし）")}</option>`).join("") + `<option value="__add__">＋ 銘柄追加…</option>`;
+  sel.value = value || "";
+}
 function fillSelect(sel, kind, value){
+  if (sel.dataset.f === "tire") return fillTireSelect(sel, value);
   const vals = listValues(kind).slice();
   if (value && !vals.includes(value)) vals.push(value);
   sel.innerHTML = `<option value="">選択</option>` + vals.map(v => `<option value="${esc(v)}">${esc(listLabel(kind, v))}</option>`).join("") + `<option value="__add__">＋ 追加…</option>`;
@@ -499,6 +526,15 @@ function addToList(kind){
     const ex = settings.drivers.find(d => [d.name, d.alias, d.fullName].some(k => k && norm(k) === norm(name))); if (ex) return ex.id;
     const alias = (prompt("別名（ローマ字など。ロガーとの突き合わせ用。空欄でも可）", "") || "").trim();
     const d = { id: uuid(), name, fullName: name, alias, updatedAt: Date.now() }; settings.drivers.push(d); saveSettings(); return d.id;
+  }
+  if (kind === "tires"){
+    const maker = $("tMaker") && $("tMaker").dataset.cur;
+    if (maker){
+      const m = (prompt(`${maker} の銘柄（例：${maker === "MOJO" ? "D5" : "SL6"}）`) || "").trim(); if (!m) return null;
+      const name = m.toLowerCase().startsWith(maker.toLowerCase()) ? m : `${maker} ${m}`;
+      const ex = settings.tires.find(v => norm(v) === norm(name)); if (ex) return ex;
+      settings.tires.push(name); saveSettings(); return name;
+    }
   }
   const label = kind === "classes" ? "クラス名" : "タイヤ（例：MOJO D5）";
   const name = (prompt(label) || "").trim(); if (!name) return null;
@@ -825,6 +861,7 @@ async function openEditor(rec, opts = {}){
   const isNew = !rec;
   const r = isNew ? blankRecord() : normalizeRecord(JSON.parse(JSON.stringify(rec)));
   editing = { rec: r, isNew, touched: new Set(), autoPref: {}, notes: {}, copied: !!opts.base, ref: null };
+  $("tMaker").dataset.cur = "";
   $("editTitle").textContent = isNew ? (opts.base ? "前回をもとに新規記録" : "新しい記録") : "記録の編集";
   $("btnDelete").hidden = isNew;
   buildCar(); buildDatalists();
@@ -891,6 +928,23 @@ function onPressureInput(el){
 }
 const editView = $("view-edit");
 editView.addEventListener("input", e => { const el = e.target.closest("[data-f]"); if (!el || el.tagName === "SELECT") return; el.classList.remove("auto"); onFieldInput(el); });
+$("tMaker").addEventListener("change", () => {
+  const ms = $("tMaker"), sel = F("tire");
+  if (ms.value === "__add__"){
+    const m = (prompt("タイヤのメーカー名（例：MAXXIS）") || "").trim();
+    if (!m){ ms.value = ms.dataset.cur || ""; return; }
+    const model = (prompt(`${m} の銘柄（空欄でも可）`) || "").trim();
+    const name = model ? `${m} ${model}` : m;
+    if (!settings.tires.some(v => norm(v) === norm(name))){ settings.tires.push(name); saveSettings(); }
+    ms.dataset.cur = tireMaker(name); fillTireSelect(sel, name); onFieldInput(sel); return;
+  }
+  ms.dataset.cur = ms.value;
+  const vals = settings.tires.filter(t => tireMaker(t) === ms.value);
+  const v = vals.length === 1 ? vals[0] : "";   // 銘柄が1つだけなら自動で選ぶ
+  fillTireSelect(sel, v); if (!ms.value) $("tMaker").dataset.cur = "";
+  sel.disabled = !ms.value;
+  onFieldInput(sel);
+});
 editView.addEventListener("change", e => { const el = e.target.closest("select[data-f]"); if (el) onFieldInput(el); const hm = e.target.closest("select[data-hm]"); if (hm) onHMChange(hm); });
 editView.addEventListener("focusin", e => {
   const el = e.target; if (!el.dataset || !(el.dataset.p || el.dataset.f === "jet")) return;
@@ -975,6 +1029,7 @@ function filtered(){
   return sorted(alive().filter(r =>
     (!fl.circuit || r.circuit === fl.circuit) &&
     (!fl.className || norm(r.className) === norm(fl.className)) &&
+    (!fl.tireMaker || tireMaker(r.tire) === fl.tireMaker) &&
     (!fl.tire || norm(r.tire) === norm(fl.tire)) &&
     (!fl.driverId || r.driverId === fl.driverId) &&
     (!q || norm([r.engine, r.frame, r.memo, r.jet, r.carbLo, r.carbHi, r.stype, r.weather, r.surface, driverName(r.driverId)].join(" ")).includes(q))));
@@ -986,7 +1041,10 @@ function renderFilters(){
   const inC = a.filter(r => !fl.circuit || r.circuit === fl.circuit);
   const uniq = arr => [...new Map(arr.filter(Boolean).map(v => [norm(v), v])).values()];
   fOpts($("fClass"), uniq(inC.map(r => r.className)), fl.className);
-  fOpts($("fTire"), uniq(inC.filter(r => !fl.className || norm(r.className) === norm(fl.className)).map(r => r.tire)), fl.tire);
+  const inCC = inC.filter(r => !fl.className || norm(r.className) === norm(fl.className));
+  fOpts($("fTireMaker"), tireMakers(inCC.map(r => r.tire)), fl.tireMaker);
+  fOpts($("fTire"), uniq(inCC.filter(r => !fl.tireMaker || tireMaker(r.tire) === fl.tireMaker).map(r => r.tire)), fl.tire);
+  [...$("fTire").options].forEach(o => { if (o.value && fl.tireMaker) o.textContent = tireModel(o.value) || "（銘柄なし）"; });
   const ds = $("fDriver"), dIds = [...new Set(inC.map(r => r.driverId).filter(Boolean))];
   ds.innerHTML = `<option value="">すべて</option>` + dIds.map(id => `<option value="${esc(id)}">${esc(driverName(id) || "-")}</option>`).join("");
   ds.value = dIds.includes(fl.driverId) ? fl.driverId : "";
@@ -1052,7 +1110,7 @@ let lookLimit = 30;
 let searched = null;   // 「検索」を押したときの条件（押すまでは null で結果を出さない）
 function renderLook(){
   renderFilters();
-  { const fl = settings.filters, a = [fl.className, fl.tire, driverName(fl.driverId), fl.text ? "「" + fl.text + "」" : ""].filter(Boolean);
+  { const fl = settings.filters, a = [fl.className, fl.tire || fl.tireMaker, driverName(fl.driverId), fl.text ? "「" + fl.text + "」" : ""].filter(Boolean);
     $("sumFilter").textContent = a.length ? a.join("・") : "クラス・タイヤ・ドライバー・キーワード"; }
   const sum = $("lookSummary");
   if (alive().length && !searched){
@@ -1073,7 +1131,7 @@ function renderLook(){
   const gs = [...g.values()].sort((a, b) => b.n - a.n || (sortKey(b.last) > sortKey(a.last) ? 1 : -1)).slice(0, 8);
   // 上昇幅の平均
   const rises = WHEELS.map(([w, n]) => { const v = list.filter(r => r["p" + w + "c"] != null && r["p" + w + "h"] != null).map(r => r["p" + w + "h"] - r["p" + w + "c"]); return { n, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, cnt: v.length }; });
-  const title = [fl.circuit, fl.className, fl.tire].filter(Boolean).join(" × ") || "すべての記録";
+  const title = [fl.circuit, fl.className, fl.tire || fl.tireMaker].filter(Boolean).join(" × ") || "すべての記録";
   const hasSum = gs.length || rises.some(x => x.avg !== null);
   const changed = searched && JSON.stringify(searched) !== JSON.stringify(cur);
   sum.innerHTML = `<div class="card">${changed ? `<p class="sub small" style="margin:0 0 6px; color:var(--orange)">条件が変わりました。「検索」を押すと結果が新しくなります。</p>` : ""}<h2 style="margin-bottom:4px">${esc(title)}　<span class="sub">${list.length}件</span></h2>
@@ -1085,8 +1143,9 @@ function renderLook(){
   $("lookList").innerHTML = list.slice(0, lookLimit).map((r, i) => recCard(r, i === 0)).join("") +
     (list.length > lookLimit ? `<div class="row" style="justify-content:center; margin-top:12px"><button class="secondary" id="btnMore">さらに表示（残り${list.length - lookLimit}件）</button></div>` : "");
 }
-["fCircuit", "fClass", "fTire", "fDriver"].forEach(id => $(id).addEventListener("change", () => {
+["fCircuit", "fClass", "fTireMaker", "fTire", "fDriver"].forEach(id => $(id).addEventListener("change", () => {
   const fl = settings.filters;
+  if (id === "fTireMaker"){ fl.tireMaker = $(id).value; if (fl.tire && tireMaker(fl.tire) !== fl.tireMaker) fl.tire = ""; }
   if (id === "fCircuit"){ fl.circuit = $(id).value; }
   if (id === "fClass") fl.className = $(id).value;
   if (id === "fTire") fl.tire = $(id).value;
@@ -1228,7 +1287,8 @@ function renderLists(){
   $("listCircuits").innerHTML = settings.circuits.map((c, i) => `<li><span>${esc(c.name)}</span><span class="c">${c.lat != null ? `${(+c.lat).toFixed(4)}, ${(+c.lon).toFixed(4)}` : "位置未登録"}</span><span class="spacer"></span><button class="danger mini" data-del="circuits" data-i="${i}">削除</button></li>`).join("");
   $("listDrivers").innerHTML = settings.drivers.map((d, i) => `<li><span>${esc(d.name)}</span><span class="c">${esc([d.fullName && norm(d.fullName) !== norm(d.name) ? d.fullName : "", d.alias].filter(Boolean).join("・"))}</span><span class="spacer"></span><button class="plain mini" data-full="${i}">名前</button><button class="plain mini" data-alias="${i}">別名</button><button class="danger mini" data-del="drivers" data-i="${i}">削除</button></li>`).join("") || `<li class="sub">まだ登録がありません（記録の入力画面からも追加できます）</li>`;
   $("listClasses").innerHTML = settings.classes.map((v, i) => `<li><span>${esc(v)}</span><span class="spacer"></span><button class="danger mini" data-del="classes" data-i="${i}">削除</button></li>`).join("");
-  $("listTires").innerHTML = settings.tires.map((v, i) => `<li><span>${esc(v)}</span><span class="spacer"></span><button class="danger mini" data-del="tires" data-i="${i}">削除</button></li>`).join("");
+  const mk = tireMakers(settings.tires);
+  $("listTires").innerHTML = settings.tires.map((v, i) => [v, i]).sort((a, b) => mk.indexOf(tireMaker(a[0])) - mk.indexOf(tireMaker(b[0])) || a[1] - b[1]).map(([v, i]) => `<li><span>${esc(v)}</span><span class="spacer"></span><button class="danger mini" data-del="tires" data-i="${i}">削除</button></li>`).join("");
 }
 $("view-settings").addEventListener("click", e => {
   const del = e.target.closest("[data-del]");
@@ -1299,18 +1359,26 @@ async function init(){
       await saveSettings(); await replaceAll(records);
     }
     // 追加したタイヤを、保存済みの一覧にも1回だけ入れる（あとで削除したものは戻さない）
-    const addT = ["DUNLOP W2（レイン）", "VEGA XH4", "VEGA W6（レイン）", "MOJO C2", "MOJO CW（レイン）"];
+    const addT = ["DUNLOP W2（レイン）", "VEGA XH4", "VEGA W6（レイン）", "MOJO C2", "MOJO CW（レイン）", "SHINKO SHO", "SHINKO SHM", "MAXXIS SPORT"];
     const doneT = (await kvGet("tiresAdded")) || [];
     if (s && addT.some(t => !doneT.includes(t))){
       const has = t => settings.tires.some(x => norm(x) === norm(t));
       const lastIdx = re => { let k = -1; settings.tires.forEach((x, j) => { if (re.test(x)) k = j; }); return k; };
       addT.forEach(t => { if (doneT.includes(t) || has(t)) return;
-        const k = lastIdx(t.startsWith("DUNLOP") ? /^DUNLOP/i : t.startsWith("MOJO") ? /^MOJO/i : /^VEGA (XH|W)/i);
-        const v = t.startsWith("VEGA") && k < 0 ? settings.tires.findIndex(x => norm(x) === norm("Vega")) : -1;
+        const mk = tireMaker(t), k = lastIdx(mk === "VEGA" ? /^VEGA (XH|W)/i : new RegExp("^" + mk, "i"));
+        const v = mk === "VEGA" && k < 0 ? settings.tires.findIndex(x => norm(x) === norm("Vega"))
+          : k < 0 ? settings.tires.findIndex(x => /^(LeCont|Komet)/i.test(x)) : -1;
         if (k >= 0) settings.tires.splice(k + 1, 0, t); else if (v >= 0) settings.tires.splice(v, 0, t); else settings.tires.push(t); });
       await saveSettings();
     }
     await kvSet("tiresAdded", addT).catch(() => {});
+    // 撤退したメーカー（ブリヂストン・ヨコハマ）を一覧から1回だけ外す（過去の記録はそのまま）
+    if (s && !(await kvGet("tiresRemoved"))){
+      const before = settings.tires.length;
+      settings.tires = settings.tires.filter(t => !["ブリヂストン", "ヨコハマ"].includes(tireMaker(t)));
+      if (settings.tires.length !== before) await saveSettings();
+    }
+    await kvSet("tiresRemoved", 1).catch(() => {});
     const u = await kvGet("undo"); if (u) undoInfo = { label: u.label };
     draft = await kvGet("draft");
     setSaveState("保存済み");
