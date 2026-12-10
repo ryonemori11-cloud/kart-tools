@@ -151,6 +151,18 @@
   .list li{ display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
   .list{ list-style:none; margin:8px 0 0; padding:0; }
   .list .c{ color:var(--sub2); font-size:12px; }
+  .phgrid{ display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+  .phgrid .ph{ position:relative; width:84px; height:84px; border-radius:10px; overflow:hidden; background:var(--card2); border:1px solid var(--line); }
+  .phgrid .ph img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .phgrid .ph .x{ position:absolute; top:3px; right:3px; width:26px; height:26px; padding:0; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:15px; line-height:26px; }
+  .phcount{ font-size:12.5px; color:var(--sub); }
+  #phView{ position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.94); display:flex; align-items:center; justify-content:center; }
+  #phView[hidden]{ display:none; }
+  #phView .box{ width:100%; height:100%; overflow:auto; display:flex; align-items:center; justify-content:center; touch-action:pan-x pan-y pinch-zoom; }
+  #phView img{ max-width:100%; max-height:100%; }
+  #phView img.zoom{ max-width:none; max-height:none; width:200%; }
+  #phView .bar{ position:absolute; left:0; right:0; top:0; display:flex; justify-content:space-between; align-items:center; padding:calc(10px + env(safe-area-inset-top)) 14px 10px; color:#fff; font-size:14px; background:linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0)); }
+  #phView .bar button{ background:rgba(255,255,255,.18); color:#fff; }
   #toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:rgba(29,29,31,.92); color:#fff; padding:10px 18px; border-radius:980px;
     font-size:14px; z-index:50; opacity:0; transition:opacity .2s; pointer-events:none; }
   #toast.show{ opacity:1; }
@@ -162,6 +174,7 @@
 </style>
 </head>
 <body class="loading">
+<div id="phView" hidden><div class="bar"><span id="phInfo"></span><span><button class="mini" id="phPrev">◀</button> <button class="mini" id="phNext">▶</button> <button class="mini" id="phClose">閉じる</button></span></div><div class="box" id="phBox"><img id="phImg" alt=""></div></div>
 <div class="app">
   <header class="top"><h1>セット記録</h1><div id="saveState">読み込み中…</div></header>
   <nav class="tabs"><div class="seg">
@@ -256,6 +269,9 @@
 
       <h3>メモ</h3>
       <textarea data-f="memo" rows="2" placeholder="例：車高 後+2mm、アクスル M→H、アンダー気味"></textarea>
+      <h3>写真</h3>
+      <div class="phgrid" id="phGrid"></div>
+      <label class="btn secondary">＋ 写真を追加<input type="file" id="phFile" accept="image/*" multiple hidden></label>
 
       <details class="sec" id="secResult"><summary><span class="st">結果（ベスト・順位）</span><span class="sv" id="sumResult"></span></summary>
         <div class="grid">
@@ -288,7 +304,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：20</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：21</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -383,7 +399,7 @@ function blankRecord(){
     gearF: null, gearR: null, tireHeats: null, jet: "", engine: "", frame: "",
     airTemp: null, humidity: null, pressure: null, trackTemp: null, weather: "", surface: "", wxSource: "",
     clip: "", carbLo: "", carbHi: "",
-    best: "", topBest: "", pos: null, entrants: null, memo: "" };
+    best: "", topBest: "", pos: null, entrants: null, memo: "", photos: [] };
   PFIELDS.forEach(f => r[f] = null);
   return r;
 }
@@ -422,6 +438,7 @@ function normalizeRecord(r){
   const x = Object.assign(b, r);
   NUMF.forEach(f => { if (x[f] !== null && typeof x[f] !== "number") x[f] = parseNum(x[f]); });
   if (!x.id) x.id = uuid();
+  if (!Array.isArray(x.photos)) x.photos = [];
   x.circuit = circName(x.circuit); x.tire = tireName(x.tire); x.className = className(x.className);
   x.created = x.created || Date.now(); x.updatedAt = x.updatedAt || x.created;
   return x;
@@ -434,8 +451,9 @@ let dbP = null;
 function db(){
   if (!dbP) dbP = new Promise((res, rej) => {
     if (!("indexedDB" in window)) return rej(new Error("IndexedDBが使えません"));
-    const r = indexedDB.open("setupNoteV1", 1);
-    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("records")) d.createObjectStore("records", { keyPath: "id" }); if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv"); };
+    const r = indexedDB.open("setupNoteV1", 2);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("records")) d.createObjectStore("records", { keyPath: "id" }); if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv");
+      if (!d.objectStoreNames.contains("photos")) d.createObjectStore("photos", { keyPath: "id" }); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("他のタブで使用中です"));
   });
   return dbP;
@@ -447,6 +465,80 @@ async function kvSet(k, v){ const d = await db(); const tx = d.transaction("kv",
 async function kvDel(k){ const d = await db(); const tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").delete(k); return txDone(tx); }
 async function putRecords(list){ const d = await db(); const tx = d.transaction("records", "readwrite"); const st = tx.objectStore("records"); list.forEach(x => st.put(x)); return txDone(tx); }
 async function replaceAll(list){ const d = await db(); const tx = d.transaction("records", "readwrite"); const st = tx.objectStore("records"); st.clear(); list.forEach(x => st.put(x)); return txDone(tx); }
+/* ---------- 写真（記録とは別の箱に保存し、記録には番号だけ持たせる） ---------- */
+async function photoPut(p){ const d = await db(); const tx = d.transaction("photos", "readwrite"); tx.objectStore("photos").put(p); return txDone(tx); }
+async function photoGet(id){ const d = await db(); return reqP(d.transaction("photos").objectStore("photos").get(id)); }
+async function photoAll(){ const d = await db(); return reqP(d.transaction("photos").objectStore("photos").getAll()); }
+async function photoDel(ids){ if (!ids.length) return; const d = await db(); const tx = d.transaction("photos", "readwrite"); ids.forEach(id => tx.objectStore("photos").delete(id)); return txDone(tx); }
+const photoURLs = new Map();
+async function photoURL(id){
+  if (photoURLs.has(id)) return photoURLs.get(id);
+  const p = await photoGet(id).catch(() => null); if (!p || !p.blob) return "";
+  const u = URL.createObjectURL(p.blob); photoURLs.set(id, u); return u;
+}
+// 長い辺1600pxのJPEGに縮めて保存（1枚およそ200〜400KB）
+async function shrinkPhoto(file){
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch (e){ src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }); }
+  const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight, k = Math.min(1, 1600 / Math.max(w0, h0));
+  const c = document.createElement("canvas"); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.82));
+  return { id: "ph-" + uuid(), blob, w: c.width, h: c.height, created: Date.now() };
+}
+const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+async function dataURLToBlob(u){ return (await fetch(u)).blob(); }
+// どの記録（削除済み・元に戻す用・入力途中も含む）からも使われていない写真を片付ける
+async function cleanPhotos(){
+  try {
+    const used = new Set();
+    const add = list => (list || []).forEach(r => (r && r.photos || []).forEach(id => used.add(id)));
+    add(records); const u = await kvGet("undo").catch(() => null); add(u && u.records);
+    const dr = await kvGet("draft").catch(() => null); add(dr && dr.rec ? [dr.rec] : []); if (editing) add([editing.rec]);
+    const all = await photoAll(); await photoDel(all.filter(p => !used.has(p.id) && Date.now() - (p.created || 0) > 86400000).map(p => p.id));
+  } catch (e){}
+}
+let phList = [], phIdx = 0;
+async function openPhotos(ids, i){
+  phList = ids; phIdx = i; $("phView").hidden = false; await showPhoto();
+}
+async function showPhoto(){
+  const img = $("phImg"); img.classList.remove("zoom"); img.src = await photoURL(phList[phIdx]);
+  $("phInfo").textContent = phList.length > 1 ? `${phIdx + 1} / ${phList.length}` : "";
+  $("phPrev").hidden = $("phNext").hidden = phList.length < 2;
+}
+$("phClose").addEventListener("click", () => { $("phView").hidden = true; });
+$("phPrev").addEventListener("click", () => { phIdx = (phIdx + phList.length - 1) % phList.length; showPhoto(); });
+$("phNext").addEventListener("click", () => { phIdx = (phIdx + 1) % phList.length; showPhoto(); });
+$("phImg").addEventListener("click", () => $("phImg").classList.toggle("zoom"));   // タップで拡大・戻す
+$("phBox").addEventListener("click", e => { if (e.target.id === "phBox") $("phView").hidden = true; });
+let phStartX = null;
+$("phBox").addEventListener("touchstart", e => { phStartX = e.touches.length === 1 && !$("phImg").classList.contains("zoom") ? e.touches[0].clientX : null; }, { passive: true });
+$("phBox").addEventListener("touchend", e => { if (phStartX === null || phList.length < 2) return; const dx = e.changedTouches[0].clientX - phStartX; if (Math.abs(dx) > 60) $(dx < 0 ? "phNext" : "phPrev").click(); }, { passive: true });
+async function fillThumbs(root){
+  for (const im of root.querySelectorAll("img[data-ph]")){ if (!im.src) im.src = await photoURL(im.dataset.ph); }
+}
+async function renderEditPhotos(){
+  const ids = editing ? editing.rec.photos || [] : [];
+  $("phGrid").innerHTML = ids.map((id, i) => `<div class="ph"><img data-ph="${esc(id)}" data-i="${i}" alt=""><button type="button" class="x" data-phdel="${i}" aria-label="写真を外す">×</button></div>`).join("");
+  fillThumbs($("phGrid"));
+}
+$("phFile").addEventListener("change", async ev => {
+  const files = [...ev.target.files]; ev.target.value = ""; if (!files.length || !editing) return;
+  toast(files.length > 1 ? `写真${files.length}枚を取り込み中…` : "写真を取り込み中…");
+  let n = 0;
+  for (const f of files){
+    try { const p = await shrinkPhoto(f); await photoPut(p); editing.rec.photos = (editing.rec.photos || []).concat(p.id); n++; }
+    catch (e){ toast("読み込めない写真がありました"); }
+  }
+  if (n){ editing.touched.add("photos"); renderEditPhotos(); saveDraft(); toast(`写真を${n}枚つけました（保存を押すと記録に残ります）`); }
+});
+$("phGrid").addEventListener("click", e => {
+  const del = e.target.closest("[data-phdel]");
+  if (del){ if (!confirm("この写真を記録から外しますか？")) return; editing.rec.photos.splice(Number(del.dataset.phdel), 1); editing.touched.add("photos"); renderEditPhotos(); saveDraft(); return; }
+  const im = e.target.closest("img[data-ph]"); if (im) openPhotos(editing.rec.photos.slice(), Number(im.dataset.i));
+});
 function setSaveState(t, err = false){ const e = $("saveState"); e.textContent = t; e.classList.toggle("err", err); }
 async function saveRecord(r){
   try { await putRecords([r]); setSaveState("保存済み"); return true; }
@@ -875,6 +967,7 @@ async function openEditor(rec, opts = {}){
   const isNew = !rec;
   const r = isNew ? blankRecord() : normalizeRecord(JSON.parse(JSON.stringify(rec)));
   editing = { rec: r, isNew, touched: new Set(), autoPref: {}, notes: {}, copied: !!opts.base, ref: null };
+  setTimeout(renderEditPhotos, 0);
   $("tMaker").dataset.cur = "";
   $("editTitle").textContent = isNew ? (opts.base ? "前回をもとに新規記録" : "新しい記録") : "記録の編集";
   $("btnDelete").hidden = isNew;
@@ -1093,7 +1186,7 @@ function recCard(r, highlight = false){
   if (!openIds.has(r.id)){
     return `<div class="card rec fold ${highlight ? "hl" : ""}" data-id="${esc(r.id)}">${head}
     <div class="line2"><span class="meta" style="margin:0">${esc(who || r.circuit || "")}</span><button class="secondary mini tgl" data-act="open">詳細 ▼</button></div>
-    ${res ? `<div class="bt">${res}</div>` : ""}</div>`;
+    ${res || (r.photos && r.photos.length) ? `<div class="bt">${res}${r.photos && r.photos.length ? `${res ? "　" : ""}<span class="phcount">写真${r.photos.length}枚</span>` : ""}</div>` : ""}</div>`;
   }
   const ra = ratioOf(r.gearF, r.gearR);
   const rho = airDensity(r.airTemp, r.humidity, r.pressure);
@@ -1113,6 +1206,7 @@ function recCard(r, highlight = false){
     </div>
     ${cond ? `<div class="sub small" style="margin-top:6px">${esc(cond)}</div>` : ""}
     ${r.memo ? `<div class="memo">${esc(r.memo)}</div>` : ""}
+    ${r.photos && r.photos.length ? `<div class="phgrid">${r.photos.map((id, i) => `<div class="ph"><img data-ph="${esc(id)}" data-i="${i}" alt=""></div>`).join("")}</div>` : ""}
     <div class="row" style="margin-top:10px">
       ${noHot ? `<button class="mini" data-act="hot">ホット圧を入れる</button>` : ""}
       <button class="secondary mini" data-act="copy">これをもとに新規</button>
@@ -1181,7 +1275,10 @@ $("btnHere").addEventListener("click", async () => {
   if (!n){ toast("近く（5km以内）に登録済みのサーキットが見つかりません"); return; }
   settings.filters.circuit = n.name; saveSettings(); renderLook(); toast(`${n.name} を選びました`);
 });
+new MutationObserver(() => fillThumbs($("lookList"))).observe($("lookList"), { childList: true, subtree: true });
 $("lookList").addEventListener("click", e => {
+  const im = e.target.closest("img[data-ph]");
+  if (im){ const r = records.find(x => x.id === im.closest(".rec").dataset.id); if (r) openPhotos(r.photos.slice(), Number(im.dataset.i)); return; }
   if (e.target.id === "btnMore"){ lookLimit += 30; renderLook(); return; }
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const r = records.find(x => x.id === b.closest(".rec").dataset.id); if (!r) return;
@@ -1198,14 +1295,18 @@ $("lookList").addEventListener("click", e => {
 /* =========================================================
    保存ファイル（Drive）・読み込み
    ========================================================= */
-function exportPayload(){
+async function exportPayload(){
+  const photos = {};
+  for (const r of records) for (const id of (r.deleted ? [] : r.photos || [])){
+    if (photos[id]) continue; const p = await photoGet(id).catch(() => null); if (p && p.blob) photos[id] = await blobToDataURL(p.blob);
+  }
   return { app: "setup-note", schema: SCHEMA, exportedAt: new Date().toISOString(),
-    settings: { circuits: settings.circuits, classes: settings.classes, tires: settings.tires, drivers: settings.drivers }, records };
+    settings: { circuits: settings.circuits, classes: settings.classes, tires: settings.tires, drivers: settings.drivers }, records, photos };
 }
 $("btnDrive").addEventListener("click", async () => {
   const d = new Date();
   const name = `setup-note-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
-  const blob = new Blob([JSON.stringify(exportPayload())], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(await exportPayload())], { type: "application/json" });
   let done = false;
   try {
     const file = new File([blob], name, { type: "application/json" });
@@ -1273,6 +1374,11 @@ $("impFile").addEventListener("change", ev => {
     } else { alert("このノート、またはロガー解析で保存したファイルではありません"); return; }
     if (!confirm(`「${f.name}」の記録 ${incoming.filter(r => !r.deleted).length}件を取り込みます。よろしいですか？`)) return;
     await saveUndo("ファイルの読み込み");
+    if (j.photos && typeof j.photos === "object"){
+      for (const [id, u] of Object.entries(j.photos)){
+        try { if (!(await photoGet(id))) await photoPut({ id, blob: await dataURLToBlob(u), created: Date.now() }); } catch (e){}
+      }
+    }
     let add = 0, upd = 0, keep = 0;
     incoming.forEach(x => {
       const i = records.findIndex(r => r.id === x.id);
@@ -1395,6 +1501,7 @@ async function init(){
     await kvSet("tiresRemoved", 1).catch(() => {});
     const u = await kvGet("undo"); if (u) undoInfo = { label: u.label };
     draft = await kvGet("draft");
+    setTimeout(cleanPhotos, 5000);
     setSaveState("保存済み");
     if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { persisted = !!p; renderStorage(); }).catch(() => {});
   } catch (e){
@@ -1407,6 +1514,7 @@ async function init(){
   // 入力途中の記録があれば戻す
   if (draft && draft.rec){
     editing = { rec: normalizeRecord(draft.rec), isNew: draft.isNew, touched: new Set(draft.touched || []), autoPref: draft.autoPref || {}, notes: draft.notes || {}, copied: draft.copied, ref: null };
+    setTimeout(renderEditPhotos, 0);
     $("editTitle").textContent = draft.isNew ? "新しい記録（入力途中）" : "記録の編集（入力途中）";
     $("btnDelete").hidden = draft.isNew;
     buildCar(); buildDatalists(); writeAll(); applyRef();
