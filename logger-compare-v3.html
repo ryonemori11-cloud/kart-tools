@@ -155,6 +155,55 @@
     .dsgrid{ grid-template-columns:minmax(0, 1fr); }
     input[type=text], input[type=date], input[type=time], select, textarea{ font-size:16px; }
   }
+  /* ===== 解析画面（パソコン用・全画面。Unipro Analyser の配置を参考） ===== */
+  #av{ position:fixed; inset:0; z-index:200; background:#e9e9ee; display:grid;
+    grid-template-columns:232px minmax(0,1fr) 312px; grid-template-rows:46px minmax(0,1fr) 34px; gap:6px; padding:6px;
+    font-size:13px; color:#1d1d1f; }
+  body.avOpen{ overflow:hidden; }
+  #av .avTop{ grid-column:1 / 4; display:flex; align-items:center; gap:8px; background:#fff; border-radius:10px; padding:0 10px; overflow:hidden; }
+  #av .avTop b{ font-size:15px; margin-right:6px; white-space:nowrap; }
+  #av .avTop .sep{ width:1px; height:24px; background:#d2d2d7; margin:0 4px; }
+  #av button.ab{ border:1px solid #d2d2d7; background:#fff; border-radius:7px; padding:4px 10px; font-size:13px; cursor:pointer; color:#1d1d1f; white-space:nowrap; }
+  #av button.ab:hover{ background:#f2f2f7; }
+  #av button.ab.on{ background:#1d1d1f; color:#fff; border-color:#1d1d1f; }
+  #av .hint{ color:#86868b; font-size:12px; margin-left:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #av .pane{ background:#fff; border-radius:10px; overflow:auto; min-height:0; }
+  #av .pane h4{ margin:0; padding:7px 10px; font-size:12.5px; font-weight:600; background:#f5f5f7; border-bottom:1px solid #e5e5ea; position:sticky; top:0; z-index:1; }
+  #avLaps .dsh{ padding:8px 10px 6px; border-bottom:1px solid #e5e5ea; background:#fafafa; }
+  #avLaps .dsh .n{ font-weight:600; overflow-wrap:anywhere; }
+  #avLaps .dsh .m{ color:#86868b; font-size:11.5px; }
+  #avLaps table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  #avLaps td{ padding:3px 10px; cursor:pointer; user-select:none; }
+  #avLaps td.t{ text-align:right; }
+  #avLaps td.c{ width:22px; padding:3px 6px 3px 0; }
+  #avLaps tr:hover td{ background:#f2f2f7; }
+  #avLaps tr.sel td{ background:#0a5cd8; color:#fff; }
+  #avLaps tr.dim td{ color:#aeaeb2; }
+  #avLaps tr.best td{ font-weight:700; }
+  #avLaps tr.nodata td{ cursor:default; color:#c7c7cc; }
+  #avLaps .sw{ display:inline-block; width:13px; height:13px; border:1px solid rgba(0,0,0,.25); vertical-align:-2px; }
+  #av .avCenter{ background:#000; border-radius:10px; overflow:hidden; display:flex; flex-direction:column; min-height:0; position:relative; }
+  #avChart{ flex:1; min-height:0; width:100%; cursor:crosshair; display:block; }
+  #avOver{ height:46px; width:100%; display:block; cursor:grab; border-top:1px solid #2c2c2e; }
+  #av .avCenter .empty{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#8e8e93; font-size:14px; pointer-events:none; }
+  #av .avRight{ display:flex; flex-direction:column; gap:6px; min-height:0; }
+  #av .avRight .pane{ flex:1 1 0; }
+  #av .avRight .pane.map{ flex:0 0 auto; overflow:hidden; }
+  #avVals table, #avSplits table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12.5px; }
+  #avVals th, #avVals td, #avSplits th, #avSplits td{ padding:4px 8px; border-bottom:1px solid #f0f0f2; text-align:right; white-space:nowrap; }
+  #avVals th:first-child, #avVals td:first-child, #avSplits td:first-child, #avSplits th:first-child{ text-align:left; color:#6e6e73; font-weight:500; }
+  #avVals th, #avSplits th{ font-weight:600; font-size:12px; }
+  #avVals td b{ font-weight:600; }
+  #avSplits td.bs{ color:#7d2ae8; font-weight:700; }
+  #avMap{ display:block; width:100%; background:#111; cursor:crosshair; }
+  #av .avBottom{ grid-column:1 / 4; background:#fff; border-radius:10px; display:flex; align-items:center; gap:22px; padding:0 12px; overflow:hidden; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #av .avBottom .sw{ display:inline-block; width:13px; height:13px; border:1px solid rgba(0,0,0,.25); vertical-align:-2px; margin-right:6px; }
+  #av .avBottom .g{ color:#86868b; margin-left:6px; }
+  .btnAV{ font-weight:600; }
+  #avChans{ display:inline-flex; gap:4px; flex:none; }
+  #av.noL #avLapsPane, #av.noR .avRight{ display:none; }
+  #avLapsPane{ grid-column:1; grid-row:2; } #av .avCenter{ grid-column:2; grid-row:2; } #av .avRight{ grid-column:3; grid-row:2; }
+  @media (max-width:1599px){ #av .hint{ display:none; } }
 </style>
 </head>
 <body class="loading">
@@ -171,7 +220,7 @@
   <main>
   <section class="card">
     <h2>データの読み込み</h2>
-    <p class="lead">（版21）純正ソフトで書き出したCSVか、Alfano（ADA PRO）が保存した元のファイル（.alf2）をそのまま読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
+    <p class="lead">（版22）純正ソフトで書き出したCSVか、Alfano（ADA PRO）が保存した元のファイル（.alf2）をそのまま読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
     <div class="row">
       <label class="btn">ファイルを選択<input type="file" id="impFile" multiple hidden></label>
       <label class="fl">セッション名 <input type="text" id="impSession" placeholder="例：午前フリー" size="14"></label>
@@ -179,6 +228,7 @@
       <label class="fl">文字コード <select id="impEnc"><option value="auto">自動判定</option><option value="UTF-8">UTF-8</option><option value="Shift_JIS">Shift_JIS</option></select></label>
       <span class="spacer"></span>
       <button id="btnDemo" class="secondary">デモデータで試す</button>
+      <button id="btnAV2" class="btnAV">解析画面（全画面）を開く</button>
     </div>
     <div class="drop" id="drop">ここにCSV・.alf2ファイルをドラッグ＆ドロップ（複数可）</div>
   </section>
@@ -213,7 +263,7 @@
   </section>
 
   <section class="card" id="graphCard">
-    <h2>グラフ</h2>
+    <div class="row" style="justify-content:space-between"><h2>グラフ</h2><button id="btnAV" class="btnAV">解析画面（全画面）で見る</button></div>
     <div class="row">
       <span class="seg"><button id="modeDs" class="on">データセット比較</button><button id="modeLap">ラップ比較</button></span>
     </div>
@@ -272,6 +322,32 @@
 <datalist id="dlTireBrand"><option value="MOJO"><option value="ブリヂストン"><option value="ダンロップ"><option value="ヨコハマ"><option value="LeCont"><option value="VEGA"><option value="KOMET"><option value="MG"></datalist>
 <datalist id="dlTireType"><option value="ドライ"><option value="レイン"><option value="SL22"><option value="D5"><option value="D2"></datalist>
 
+<div id="av" hidden>
+  <div class="avTop">
+    <b>解析画面</b>
+    <button class="ab" id="avClose">← 元の画面に戻る</button>
+    <span class="sep"></span>
+    <button class="ab on" id="avTglL" title="左のラップ一覧を出す／隠す">ラップ一覧</button>
+    <button class="ab on" id="avTglR" title="右の値・コース図・区間タイムを出す／隠す">値・コース図</button>
+    <span class="sep"></span>
+    <span id="avChans"></span>
+    <span class="sep"></span>
+    <button class="ab" id="avZin" title="拡大（ホイール・ピンチでも可）">＋ 拡大</button>
+    <button class="ab" id="avZout" title="縮小">− 縮小</button>
+    <button class="ab" id="avZall" title="1周全体（ダブルクリックでも可）">全体</button>
+    <button class="ab" id="avPl" title="左へ">◀</button>
+    <button class="ab" id="avPr" title="右へ">▶</button>
+    <span class="hint">ホイール／ピンチ：拡大縮小　ドラッグ：左右に移動　←→キー：カーソル移動　ダブルクリック：全体</span>
+  </div>
+  <div class="pane" id="avLapsPane"><h4>ラップ選択（クリックで重ねる）</h4><div id="avLaps"></div></div>
+  <div class="avCenter"><canvas id="avChart"></canvas><canvas id="avOver"></canvas><div class="empty" id="avEmpty" hidden></div></div>
+  <div class="avRight">
+    <div class="pane"><h4>カーソル位置の値</h4><div id="avVals"></div></div>
+    <div class="pane map"><h4>コース図</h4><canvas id="avMap"></canvas></div>
+    <div class="pane"><h4>区間タイム</h4><div id="avSplits"></div></div>
+  </div>
+  <div class="avBottom" id="avLegend"></div>
+</div>
 <script>
 "use strict";
 /* =========================================================
@@ -2056,6 +2132,358 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
   let reloaded = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; Promise.resolve(dirty.size ? flushSave() : 0).catch(() => {}).finally(() => location.reload()); });
 }
+/* =========================================================
+   解析画面（パソコン用・全画面）
+   左：ラップ選択　中央：グラフ（拡大・移動）　右：カーソル位置の値・コース図・区間タイム　下：凡例
+   ========================================================= */
+const AV_COLORS = ["#ffd60a", "#bf5af2", "#30d158", "#64d2ff", "#ff9f0a", "#ff453a", "#f2f2f7", "#ff6ac1"];
+const AV_CH = [
+  { key: "rpm", label: "回転数", unit: "rpm", f: v => Math.round(v).toLocaleString() },
+  { key: "speed", label: "速度", unit: "km/h", f: v => v.toFixed(1) },
+  { key: "water", label: "水温", unit: "℃", f: v => v.toFixed(1) },
+  { key: "egt", label: "排気温度", unit: "℃", f: v => Math.round(v) },
+];
+const AV = { sel: [], a: 0, b: 1, cur: null, show: { rpm: true, speed: true, water: true, egt: true, delta: true }, st: null, raf: false };
+function avOpen(){
+  AV.sel = AV.sel.filter(s => { const d = byId(s.id); return d && d.channels[s.lap]; });
+  if (!AV.sel.length){
+    // 最初は各データのベスト（データが1つならベストと2番目）を選んでおく
+    const ds = datasets.filter(d => Object.keys(d.channels).length);
+    ds.forEach(d => { const b = bestWithChannel(d); if (b && AV.sel.length < 4) avAdd(d.id, b.lap); });
+    if (ds.length === 1){ const d = ds[0]; const l = validLaps(d).filter(x => d.channels[x.lap] && !AV.sel.some(s => s.lap === x.lap)).sort((x, y) => x.total - y.total)[0]; if (l) avAdd(d.id, l.lap); }
+  }
+  $("av").hidden = false; document.body.classList.add("avOpen"); avLayout();
+  avRenderAll();
+}
+function avClose(){ $("av").hidden = true; document.body.classList.remove("avOpen"); }
+function avAdd(id, lap){
+  const used = new Set(AV.sel.map(s => s.color));
+  AV.sel.push({ id, lap, color: AV_COLORS.find(c => !used.has(c)) || AV_COLORS[AV.sel.length % AV_COLORS.length] });
+}
+function avSeries(){
+  const out = [];
+  AV.sel.forEach(s => {
+    const d = byId(s.id); if (!d) return;
+    const data = d.channels[s.lap]; if (!data) return;
+    const l = d.laps.find(x => x.lap === s.lap);
+    const total = l ? l.total : null;
+    const dist = lapDist(data, total);
+    out.push({ d, lap: s.lap, l, total, color: s.color, data, dist, fx: dist ? dist.f : timeFrac(data.t) });
+  });
+  const useDist = out.length > 0 && out.every(s => s.dist);
+  let ref = 0;
+  out.forEach((s, i) => { if (s.total != null && (out[ref].total == null || s.total < out[ref].total)) ref = i; });
+  return { series: out, ref, useDist };
+}
+// 目盛りの間隔（1・2・5 系列）
+function niceStep(range, n){
+  const raw = range / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+function avShortName(d){ const n = d.name || "無名"; return n.length > 34 ? n.slice(0, 16) + "…" + n.slice(-14) : n; }
+function avRenderAll(){ avRenderLaps(); avRenderChans(); avRender(); }
+function avRenderLaps(){
+  const html = datasets.map(d => {
+    const best = bestLapOf(d), m = d.meta || {};
+    const rows = d.laps.map(l => {
+      const s = AV.sel.find(x => x.id === d.id && x.lap === l.lap), has = !!d.channels[l.lap];
+      const cls = [s ? "sel" : "", l.flag ? "dim" : "", best && best.lap === l.lap ? "best" : "", has ? "" : "nodata"].filter(Boolean).join(" ");
+      const name = l.flag === "out" ? "Out" : l.flag === "in" ? "In" : String(l.lap);
+      return `<tr class="${cls}" data-id="${esc(d.id)}" data-lap="${l.lap}"><td>${name}</td><td class="t">${fmt(l.total)}</td><td class="c">${s ? `<span class="sw" style="background:${s.color}"></span>` : ""}</td></tr>`;
+    }).join("");
+    return `<div class="dsh"><div class="n">${esc(avShortName(d))}</div><div class="m">${esc([m.date, m.time, m.circuit, d.logger].filter(Boolean).join("　"))}</div></div><table>${rows}</table>`;
+  }).join("");
+  $("avLaps").innerHTML = html || '<div style="padding:12px;color:#86868b">データがありません。元の画面でファイルを読み込んでください。</div>';
+}
+function avRenderChans(){
+  const { series } = avSeries();
+  const has = k => series.some(s => hasVals(s.data[k]));
+  const items = AV_CH.filter(c => has(c.key)).map(c => [c.key, c.label]);
+  items.push(["delta", "タイム差"]);
+  $("avChans").innerHTML = items.map(([k, lb]) => `<button class="ab${AV.show[k] ? " on" : ""}" data-ch="${k}">${lb}</button>`).join(" ");
+}
+function avSize(cv){
+  const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const W = Math.max(50, Math.round(r.width)), H = Math.max(30, Math.round(r.height));
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, W, H };
+}
+const avFont = (sz, w = 400) => `${w} ${sz}px -apple-system, "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif`;
+function avReq(){ if (!AV.raf){ AV.raf = true; requestAnimationFrame(() => { AV.raf = false; avRender(); }); } }
+function avRender(){
+  if ($("av").hidden) return;
+  const { series, ref, useDist } = avSeries();
+  const cv = $("avChart"), { ctx, W, H } = avSize(cv);
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  const empty = $("avEmpty");
+  const R = series[ref];
+  const L = useDist ? R.dist.L : null;
+  const panels = AV_CH.filter(c => AV.show[c.key] && series.some(s => hasVals(s.data[c.key]))).map(c => ({ kind: "ch", c }));
+  if (AV.show.delta && useDist && series.length >= 2) panels.push({ kind: "delta" });
+  if (!series.length || !panels.length){
+    empty.hidden = false; empty.textContent = series.length ? "上のボタンで表示する項目を選んでください" : "左の一覧からラップをクリックしてください";
+    AV.st = null; avRenderSide(series, ref, useDist); avRenderOver(series, ref); return;
+  }
+  empty.hidden = true;
+  const span = AV.b - AV.a;
+  const padL = 70, padR = 14, padT = 6, axisH = 38, gap = 10;
+  const plotW = W - padL - padR;
+  const ph = (H - padT - axisH - gap * (panels.length - 1)) / panels.length;
+  const X = f => padL + (f - AV.a) / span * plotW;
+  const F = x => AV.a + (x - padL) / plotW * span;
+  // タイム差：基準（選んだ中で最速）との差を、表示範囲で細かく計算
+  const NS = Math.max(200, Math.round(plotW));
+  const deltas = panels.some(p => p.kind === "delta") ? series.map((s, i) => {
+    if (i === ref) return null;
+    const ys = []; for (let k = 0; k <= NS; k++){ const f = AV.a + span * k / NS; ys.push(timeAt(f, s.dist) - timeAt(f, R.dist)); }
+    return ys;
+  }) : [];
+  let y = padT;
+  panels.forEach((p, pi) => {
+    const y0 = y, h = ph; p.y0 = y0; p.h = h; y += h + gap;
+    // 表示範囲の最小・最大
+    let mn = Infinity, mx = -Infinity;
+    if (p.kind === "delta"){ mn = 0; mx = 0; deltas.forEach(ys => ys && ys.forEach(v => { if (v < mn) mn = v; if (v > mx) mx = v; })); }
+    else series.forEach(s => { const arr = s.data[p.c.key]; if (!arr) return; for (let i = Math.max(0, lowerIdx(s.fx, AV.a) - 1); i < arr.length && s.fx[i] <= AV.b + 0.002; i++){ const v = arr[i]; if (v != null){ if (v < mn) mn = v; if (v > mx) mx = v; } } });
+    if (!isFinite(mn)){ mn = 0; mx = 1; }
+    if (mx - mn < 1e-9){ mn -= p.kind === "delta" ? 0.05 : 1; mx += p.kind === "delta" ? 0.05 : 1; }
+    const pad = (mx - mn) * 0.06; mn -= pad; mx += pad;
+    p.mn = mn; p.mx = mx;
+    const Y = v => y0 + h - (v - mn) / (mx - mn) * h;
+    // 枠・目盛り
+    ctx.strokeStyle = "#3a3a3c"; ctx.lineWidth = 1; ctx.strokeRect(padL + .5, Math.round(y0) + .5, plotW, Math.round(h));
+    const st = niceStep(mx - mn, Math.max(2, Math.floor(h / 26)));
+    ctx.font = avFont(11.5); ctx.textAlign = "right"; ctx.fillStyle = "#d1d1d6";
+    const dec = st < 0.01 ? 3 : st < 0.1 ? 2 : st < 1 ? 1 : 0;
+    for (let v = Math.ceil(mn / st) * st; v <= mx + 1e-9; v += st){
+      const gy = Math.round(Y(v)) + .5;
+      ctx.strokeStyle = "#1f1f21"; ctx.beginPath(); ctx.moveTo(padL + 1, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke();
+      ctx.strokeStyle = "#8e8e93"; ctx.beginPath(); ctx.moveTo(padL - 5, gy); ctx.lineTo(padL, gy); ctx.stroke();
+      ctx.fillText(p.kind === "ch" && p.c.key === "rpm" ? Math.round(v).toLocaleString() : (Math.abs(v) < st / 1e6 ? 0 : v).toFixed(dec), padL - 8, gy + 4);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(padL + 1, y0 + 1, plotW - 1, h - 1); ctx.clip();
+    if (p.kind === "delta"){
+      const zy = Math.round(Y(0)) + .5; ctx.strokeStyle = "#8e8e93"; ctx.beginPath(); ctx.moveTo(padL, zy); ctx.lineTo(padL + plotW, zy); ctx.stroke();
+      deltas.forEach((ys, i) => { if (!ys) return; ctx.strokeStyle = series[i].color; ctx.lineWidth = 1.8; ctx.beginPath(); ys.forEach((v, k) => { const px = padL + plotW * k / NS, py = Y(v); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); });
+    } else {
+      series.forEach(s => {
+        const arr = s.data[p.c.key]; if (!arr) return;
+        ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.beginPath();
+        let pen = false;
+        const i0 = Math.max(0, lowerIdx(s.fx, AV.a) - 2);
+        for (let i = i0; i < arr.length; i++){
+          const v = arr[i]; if (v == null){ pen = false; continue; }
+          const px = X(s.fx[i]), py = Y(v);
+          pen ? ctx.lineTo(px, py) : ctx.moveTo(px, py); pen = true;
+          if (s.fx[i] > AV.b + 0.003) break;
+        }
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+    // 見出し
+    const title = p.kind === "delta" ? "タイム差 [秒]（上＝遅い）" : `${p.c.label} [${p.c.unit}]`;
+    ctx.font = avFont(12.5, 600); const tw = ctx.measureText(title).width;
+    ctx.fillStyle = "rgba(0,0,0,.75)"; ctx.fillRect(padL + 6, y0 + 4, tw + 12, 20);
+    ctx.fillStyle = "#f2f2f7"; ctx.textAlign = "left"; ctx.fillText(title, padL + 12, y0 + 18);
+  });
+  // 横軸（距離 m、無ければ %）
+  const ay = H - axisH + 4;
+  ctx.strokeStyle = "#8e8e93"; ctx.fillStyle = "#d1d1d6"; ctx.font = avFont(11.5); ctx.textAlign = "center";
+  const unitL = useDist ? L : 100;
+  const st = niceStep(span * unitL, Math.max(3, Math.floor(plotW / 90)));
+  for (let v = Math.ceil(AV.a * unitL / st) * st; v <= AV.b * unitL + 1e-9; v += st){
+    const gx = Math.round(X(v / unitL)) + .5;
+    ctx.beginPath(); ctx.moveTo(gx, ay - 4); ctx.lineTo(gx, ay + 2); ctx.stroke();
+    ctx.fillText(String(Math.round(v * 100) / 100), gx, ay + 15);
+  }
+  ctx.fillStyle = "#8e8e93"; ctx.fillText(useDist ? "距離 [m]（最速ラップ基準）" : "1周の時間の割合 [%]", padL + plotW / 2, ay + 31);
+  AV.st = { padL, plotW, F, X, panels, H, axisH };
+  // カーソル
+  if (AV.cur !== null && AV.cur >= AV.a && AV.cur <= AV.b){
+    const cx = Math.round(X(AV.cur)) + .5;
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, H - axisH); ctx.stroke();
+    panels.forEach(p => {
+      const Y = v => p.y0 + p.h - (v - p.mn) / (p.mx - p.mn) * p.h;
+      series.forEach((s, i) => {
+        let v = null;
+        if (p.kind === "delta"){ if (i === ref) v = 0; else v = timeAt(AV.cur, s.dist) - timeAt(AV.cur, R.dist); }
+        else v = valueAt(s.fx, s.data[p.c.key], AV.cur);
+        if (v == null) return;
+        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(cx, Y(v), 3.5, 0, Math.PI * 2); ctx.fill();
+      });
+    });
+  }
+  avRenderSide(series, ref, useDist);
+  avRenderOver(series, ref);
+}
+// 下の見取り図：1周全体と、拡大している範囲
+function avRenderOver(series, ref){
+  const cv = $("avOver"), { ctx, W, H } = avSize(cv);
+  ctx.fillStyle = "#0b0b0c"; ctx.fillRect(0, 0, W, H);
+  const padL = 70, padR = 14, plotW = W - padL - padR;
+  const X = f => padL + f * plotW;
+  const R = series[ref];
+  if (R){
+    const k = hasVals(R.data.speed) ? "speed" : hasVals(R.data.rpm) ? "rpm" : null;
+    if (k){
+      const arr = R.data[k]; let mn = Infinity, mx = -Infinity; arr.forEach(v => { if (v != null){ mn = Math.min(mn, v); mx = Math.max(mx, v); } });
+      ctx.strokeStyle = "#636366"; ctx.lineWidth = 1.2; ctx.beginPath(); let pen = false;
+      arr.forEach((v, i) => { if (v == null){ pen = false; return; } const px = X(R.fx[i]), py = H - 5 - (v - mn) / ((mx - mn) || 1) * (H - 10); pen ? ctx.lineTo(px, py) : ctx.moveTo(px, py); pen = true; });
+      ctx.stroke();
+    }
+  }
+  const xa = X(AV.a), xb = X(AV.b);
+  ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(padL, 0, xa - padL, H); ctx.fillRect(xb, 0, padL + plotW - xb, H);
+  ctx.strokeStyle = "#0a84ff"; ctx.lineWidth = 2; ctx.strokeRect(xa + 1, 2, Math.max(4, xb - xa - 2), H - 4);
+  ctx.fillStyle = "#8e8e93"; ctx.font = avFont(11); ctx.textAlign = "left"; ctx.fillText("全体", 10, H / 2 + 4);
+  if (AV.cur !== null){ const cx = Math.round(X(AV.cur)) + .5; ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke(); }
+  AV.ov = { padL, plotW };
+}
+function avRenderSide(series, ref, useDist){
+  const R = series[ref];
+  // 凡例（下）
+  $("avLegend").innerHTML = series.map((s, i) => `<span><span class="sw" style="background:${s.color}"></span>${esc(avShortName(s.d))}　Lap${s.lap}　<b>${fmt(s.total)}</b><span class="g">${i === ref ? "最速" : fmtGap(s.total - R.total)}</span></span>`).join("") || '<span style="color:#86868b">左の一覧からラップを選んでください</span>';
+  // カーソル位置の値
+  if (!series.length){ $("avVals").innerHTML = ""; $("avSplits").innerHTML = ""; avRenderMap(series, ref); return; }
+  const c = AV.cur;
+  const head = `<tr><th></th>${series.map(s => `<th><span class="sw" style="display:inline-block;width:10px;height:10px;background:${s.color};margin-right:4px"></span>Lap${s.lap}</th>`).join("")}</tr>`;
+  const row = (name, fn) => `<tr><td>${name}</td>${series.map((s, i) => `<td>${c === null ? "-" : fn(s, i)}</td>`).join("")}</tr>`;
+  let rows = "";
+  if (useDist) rows += row("距離 [m]", s => (c * s.dist.L).toFixed(0));
+  if (useDist) rows += row("時間 [秒]", s => timeAt(c, s.dist).toFixed(2));
+  AV_CH.forEach(ch => { if (series.some(s => hasVals(s.data[ch.key]))) rows += row(`${ch.label} [${ch.unit}]`, s => { const v = valueAt(s.fx, s.data[ch.key], c); return v == null ? "-" : `<b>${ch.f(v)}</b>`; }); });
+  if (useDist && series.length >= 2) rows += row("タイム差", (s, i) => i === ref ? "基準" : `<b>${fmtGap(timeAt(c, s.dist) - timeAt(c, R.dist))}</b>`);
+  $("avVals").innerHTML = `<table>${head}${rows}</table>` + (c === null ? '<div style="padding:8px 10px;color:#86868b;font-size:12px">グラフの上にマウスを置くと、その位置の値が出ます。</div>' : "");
+  // 区間タイム
+  const n = Math.max(0, ...series.map(s => (s.l && s.l.sectors || []).length));
+  if (n){
+    const bestS = []; for (let k = 0; k < n; k++){ let m = null; series.forEach(s => { const v = s.l && s.l.sectors[k]; if (v != null && (m === null || v < m)) m = v; }); bestS.push(m); }
+    let h = `<tr><th></th>${Array.from({ length: n }, (_, k) => `<th>S${k + 1}</th>`).join("")}<th>ラップ</th></tr>`;
+    series.forEach(s => { h += `<tr><td><span class="sw" style="display:inline-block;width:10px;height:10px;background:${s.color};margin-right:4px"></span>Lap${s.lap}</td>${Array.from({ length: n }, (_, k) => { const v = s.l && s.l.sectors[k]; return `<td class="${v != null && v === bestS[k] && series.length > 1 ? "bs" : ""}">${v == null ? "-" : v.toFixed(2)}</td>`; }).join("")}<td><b>${fmt(s.total)}</b></td></tr>`; });
+    if (series.length > 1 && bestS.every(v => v != null)) h += `<tr><td>ベスト区間の合計</td>${bestS.map(v => `<td>${v.toFixed(2)}</td>`).join("")}<td><b>${fmt(bestS.reduce((a, v) => a + v, 0))}</b></td></tr>`;
+    $("avSplits").innerHTML = `<table>${h}</table><div style="padding:6px 10px;color:#86868b;font-size:11.5px">紫の太字は、選んだラップの中で一番速い区間です。</div>`;
+  } else $("avSplits").innerHTML = '<div style="padding:10px;color:#86868b">区間タイムのデータがありません。</div>';
+  avRenderMap(series, ref);
+}
+function avRenderMap(series, ref){
+  const cv = $("avMap");
+  const P = series.find(s => hasVals(s.data.lat));
+  const w = cv.parentElement.clientWidth, h = Math.round(Math.min(260, w * 0.75, innerHeight * 0.3));
+  cv.style.height = h + "px";
+  const { ctx, W, H } = avSize(cv);
+  ctx.fillStyle = "#111"; ctx.fillRect(0, 0, W, H);
+  AV.map = null;
+  if (!P){ ctx.fillStyle = "#8e8e93"; ctx.font = avFont(12); ctx.textAlign = "center"; ctx.fillText("GPSの位置が無いデータです", W / 2, H / 2); return; }
+  const pts = []; for (let i = 0; i < P.data.lat.length; i++){ const la = P.data.lat[i], lo = P.data.lon[i]; if (la != null && lo != null) pts.push({ la, lo, f: P.fx[i] }); }
+  if (pts.length < 5) return;
+  const lat0 = pts.reduce((a, p) => a + p.la, 0) / pts.length, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  pts.forEach(p => { const x = p.lo * kx, y = p.la * ky; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  const pad = 14, sc = Math.min((W - pad * 2) / ((x1 - x0) || 1), (H - pad * 2) / ((y1 - y0) || 1));
+  const ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+  const toPx = (la, lo) => [ox + (lo * kx - x0) * sc, H - (oy + (la * ky - y0) * sc)];
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.strokeStyle = "#48484a"; ctx.lineWidth = 7; ctx.beginPath(); pts.forEach((p, i) => { const [x, y] = toPx(p.la, p.lo); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  // 拡大している範囲
+  if (AV.b - AV.a < 0.999){ ctx.strokeStyle = "#0a84ff"; ctx.lineWidth = 7; ctx.beginPath(); let pen = false; pts.forEach(p => { if (p.f < AV.a || p.f > AV.b){ pen = false; return; } const [x, y] = toPx(p.la, p.lo); pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true; }); ctx.stroke(); }
+  const [sx, sy] = toPx(pts[0].la, pts[0].lo); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.font = avFont(10.5, 600); ctx.textAlign = "left"; ctx.fillText("計測ライン", sx + 6, sy - 6);
+  if (AV.cur !== null) series.forEach(s => {
+    const S = hasVals(s.data.lat) ? s : P;
+    const la = valueAt(S.fx, S.data.lat, AV.cur), lo = valueAt(S.fx, S.data.lon, AV.cur); if (la == null || lo == null) return;
+    const [x, y] = toPx(la, lo); ctx.fillStyle = s.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  });
+  AV.map = { pts: pts.map(p => { const [x, y] = toPx(p.la, p.lo); return { x, y, f: p.f }; }) };
+}
+// ---- 操作 ----
+function avSetView(a, b){
+  const minSpan = 0.004;
+  let s = Math.max(minSpan, Math.min(1, b - a));
+  a = Math.max(0, Math.min(1 - s, a));
+  AV.a = a; AV.b = a + s; avReq();
+}
+function avZoom(k, at){ const c = at ?? (AV.cur !== null && AV.cur >= AV.a && AV.cur <= AV.b ? AV.cur : (AV.a + AV.b) / 2); const s = (AV.b - AV.a) * k; avSetView(c - (c - AV.a) * k, c - (c - AV.a) * k + s); }
+function avPan(dx){ const s = AV.b - AV.a; avSetView(AV.a + dx * s, AV.a + dx * s + s); }
+function avShowCur(){ if (AV.cur === null) return; const s = AV.b - AV.a; if (AV.cur < AV.a || AV.cur > AV.b) avSetView(AV.cur - s / 2, AV.cur + s / 2); }
+$("avClose").addEventListener("click", avClose);
+// 左右の列の幅（画面が狭い時は細く、隠すとグラフが横いっぱい）
+function avLayout(){
+  const av = $("av"), narrow = innerWidth < 1600;
+  const L = AV.hideL ? "0px" : narrow ? "190px" : "232px", Rw = AV.hideR ? "0px" : narrow ? "270px" : "312px";
+  av.classList.toggle("noL", !!AV.hideL); av.classList.toggle("noR", !!AV.hideR);
+  av.style.gridTemplateColumns = `${L} minmax(0,1fr) ${Rw}`;
+  av.style.columnGap = (AV.hideL && AV.hideR) ? "0px" : "";
+  $("avTglL").classList.toggle("on", !AV.hideL); $("avTglR").classList.toggle("on", !AV.hideR);
+}
+$("avTglL").addEventListener("click", () => { AV.hideL = !AV.hideL; try { localStorage.setItem("avHideL", AV.hideL ? "1" : ""); } catch (e){} avLayout(); avRender(); });
+$("avTglR").addEventListener("click", () => { AV.hideR = !AV.hideR; try { localStorage.setItem("avHideR", AV.hideR ? "1" : ""); } catch (e){} avLayout(); avRender(); });
+try { AV.hideL = !!localStorage.getItem("avHideL"); AV.hideR = !!localStorage.getItem("avHideR"); } catch (e){}
+$("avZin").addEventListener("click", () => avZoom(0.5));
+$("avZout").addEventListener("click", () => avZoom(2));
+$("avZall").addEventListener("click", () => avSetView(0, 1));
+$("avPl").addEventListener("click", () => avPan(-0.5));
+$("avPr").addEventListener("click", () => avPan(0.5));
+$("avChans").addEventListener("click", e => { const b = e.target.closest("button[data-ch]"); if (!b) return; AV.show[b.dataset.ch] = !AV.show[b.dataset.ch]; avRenderChans(); avRender(); });
+$("avLaps").addEventListener("click", e => {
+  const tr = e.target.closest("tr[data-id]"); if (!tr || tr.classList.contains("nodata")) return;
+  const id = tr.dataset.id, lap = Number(tr.dataset.lap);
+  const i = AV.sel.findIndex(s => s.id === id && s.lap === lap);
+  if (i >= 0) AV.sel.splice(i, 1); else if (AV.sel.length < 8) avAdd(id, lap);
+  avRenderLaps(); avRenderChans(); avRender();
+});
+(() => {
+  const cv = $("avChart");
+  let drag = null;
+  const fAt = e => { if (!AV.st) return null; const r = cv.getBoundingClientRect(), x = e.clientX - r.left; return x < AV.st.padL || x > AV.st.padL + AV.st.plotW ? null : AV.st.F(x); };
+  cv.addEventListener("pointerdown", e => { if (e.button !== 0) return; drag = { x: e.clientX, a: AV.a, b: AV.b, moved: false }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", e => {
+    if (drag && AV.st){
+      const dx = e.clientX - drag.x; if (Math.abs(dx) > 3) drag.moved = true;
+      if (drag.moved){ const s = drag.b - drag.a, df = -dx / AV.st.plotW * s; avSetView(drag.a + df, drag.a + df + s); cv.style.cursor = "grabbing"; return; }
+    }
+    const f = fAt(e); if (f !== null){ AV.cur = Math.max(0, Math.min(1, f)); avReq(); }
+  });
+  const end = e => { if (drag && !drag.moved){ const f = fAt(e); if (f !== null){ AV.cur = f; avReq(); } } drag = null; cv.style.cursor = ""; };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", () => { drag = null; cv.style.cursor = ""; });
+  cv.addEventListener("dblclick", () => avSetView(0, 1));
+  cv.addEventListener("wheel", e => {
+    e.preventDefault();
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)){ avPan(e.deltaX / 600); return; }
+    if (e.shiftKey){ avPan(e.deltaY / 600); return; }
+    const f = fAt(e); avZoom(Math.pow(1.0018, e.deltaY * (e.ctrlKey ? 3 : 1)), f ?? undefined);
+  }, { passive: false });
+  // 見取り図：枠のドラッグで移動、それ以外をクリックするとその場所へ
+  const ov = $("avOver"); let od = null;
+  const ovF = e => { const r = ov.getBoundingClientRect(); return (e.clientX - r.left - AV.ov.padL) / AV.ov.plotW; };
+  ov.addEventListener("pointerdown", e => { if (!AV.ov) return; const f = ovF(e), s = AV.b - AV.a; if (f < AV.a || f > AV.b) avSetView(f - s / 2, f + s / 2); od = { f: ovF(e), a: AV.a }; ov.setPointerCapture(e.pointerId); });
+  ov.addEventListener("pointermove", e => { if (!od) return; const s = AV.b - AV.a, d = ovF(e) - od.f; avSetView(od.a + d, od.a + d + s); });
+  ov.addEventListener("pointerup", () => { od = null; });
+  ov.addEventListener("wheel", e => { e.preventDefault(); avZoom(Math.pow(1.0018, e.deltaY)); }, { passive: false });
+  // コース図：クリックした場所にカーソル（見えていなければグラフをそこへ）
+  $("avMap").addEventListener("pointerdown", e => {
+    if (!AV.map) return;
+    const r = $("avMap").getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = null, bd = Infinity; AV.map.pts.forEach(p => { const d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < bd){ bd = d; best = p; } });
+    if (best && bd < 900){ AV.cur = best.f; avShowCur(); avReq(); }
+  });
+  document.addEventListener("keydown", e => {
+    if ($("av").hidden || e.target.closest("input, select, textarea")) return;
+    const s = AV.b - AV.a;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      e.preventDefault();
+      const step = (e.shiftKey ? 0.02 : 0.002) * (e.key === "ArrowLeft" ? -1 : 1);
+      AV.cur = Math.max(0, Math.min(1, (AV.cur ?? (AV.a + s / 2)) + step)); avShowCur(); avReq();
+    } else if (e.key === "+" || e.key === "=" ){ avZoom(0.5); }
+    else if (e.key === "-"){ avZoom(2); }
+    else if (e.key === "0" || e.key === "Home"){ avSetView(0, 1); }
+    else if (e.key === "Escape"){ avClose(); }
+  });
+  window.addEventListener("resize", () => { if (!$("av").hidden){ avLayout(); avReq(); } });
+})();
+$("btnAV").addEventListener("click", avOpen);
+$("btnAV2").addEventListener("click", avOpen);
 </script>
 </body>
 </html>
