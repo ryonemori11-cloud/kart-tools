@@ -154,7 +154,7 @@
   <main>
   <section class="card">
     <h2>データの読み込み</h2>
-    <p class="lead">純正ソフトで書き出したCSVか、Alfano（ADA PRO）が保存した元のファイル（.alf2）をそのまま読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
+    <p class="lead">（版19）純正ソフトで書き出したCSVか、Alfano（ADA PRO）が保存した元のファイル（.alf2）をそのまま読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
     <div class="row">
       <label class="btn">ファイルを選択<input type="file" id="impFile" multiple hidden></label>
       <label class="fl">セッション名 <input type="text" id="impSession" placeholder="例：午前フリー" size="14"></label>
@@ -1985,7 +1985,16 @@ async function init(){
 }
 init();
 // 圏外でも起動できるようにする（ネット上に置いた時だけ。PCでファイルを直接開いた時は何もしない）
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("./sw.js").then(reg => {
+    // 画面に戻ってきた時も新しい版がないか確かめる
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
+  }).catch(() => {});
+  // 新しい版が届いたら、その場で切り替える（記録は保存済みなので消えない）
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; Promise.resolve(dirty.size ? flushSave() : 0).catch(() => {}).finally(() => location.reload()); });
+}
 </script>
 </body>
 </html>
