@@ -154,16 +154,16 @@
   <main>
   <section class="card">
     <h2>データの読み込み</h2>
-    <p class="lead">純正ソフトで書き出したCSVを読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
+    <p class="lead">純正ソフトで書き出したCSVか、Alfano（ADA PRO）が保存した元のファイル（.alf2）をそのまま読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
     <div class="row">
-      <label class="btn">CSVを選択<input type="file" id="impFile" accept=".csv,.txt,.tsv" multiple hidden></label>
+      <label class="btn">ファイルを選択<input type="file" id="impFile" multiple hidden></label>
       <label class="fl">セッション名 <input type="text" id="impSession" placeholder="例：午前フリー" size="14"></label>
       <label class="fl">ロガー <select id="impLogger"><option value="auto">自動判定</option><option>Unipro</option><option>Alfano</option><option>Aim</option></select></label>
       <label class="fl">文字コード <select id="impEnc"><option value="auto">自動判定</option><option value="UTF-8">UTF-8</option><option value="Shift_JIS">Shift_JIS</option></select></label>
       <span class="spacer"></span>
       <button id="btnDemo" class="secondary">デモデータで試す</button>
     </div>
-    <div class="drop" id="drop">ここにCSVファイルをドラッグ＆ドロップ（複数可）</div>
+    <div class="drop" id="drop">ここにCSV・.alf2ファイルをドラッグ＆ドロップ（複数可）</div>
   </section>
 
   <section class="card">
@@ -881,6 +881,80 @@ function addParsed({ name, session, file, raw, enc, logger, parsed }){
   markDirty(d);
   return d;
 }
+/* ---------- Alfano ADA PRO の元ファイル（.alf2＝ZIPの中に、全体の表とラップごとのCSV） ---------- */
+async function unzip(buf){
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let e = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error("ZIPの形式ではありません");
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const out = {};
+  for (let k = 0; k < n; k++){
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("ZIPの目次が壊れています");
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder("utf-8").decode(buf.subarray(p + 46, p + 46 + nlen));
+    const d0 = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+    const comp = buf.subarray(d0, d0 + csize);
+    let data;
+    if (method === 0) data = comp;
+    else if (method === 8){
+      if (typeof DecompressionStream === "undefined") throw new Error("このブラウザは圧縮ファイルの展開に対応していません（Chrome・Safariを新しくしてください）");
+      data = new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    } else { p += 46 + nlen + xlen + clen; continue; }
+    out[name] = data;
+    p += 46 + nlen + xlen + clen;
+  }
+  return out;
+}
+const ALF_CIRCUITS = [[/motegi/i, "もてぎ"], [/suzuka/i, "鈴鹿"], [/sugo/i, "SUGO"], [/mizunami|festika/i, "瑞浪"], [/apg|gotemba/i, "APG"]];
+// .alf2 を、ADA PROの「classic excel」書き出しと同じ形のCSVにして、いつもの読み込みに渡す
+async function alf2ToCSV(buf){
+  const files = await unzip(buf);
+  const txt = n => new TextDecoder("utf-8").decode(files[n]).replace(/\r/g, "");
+  const names = Object.keys(files);
+  // 全体の表：2行目が「lap,time lap,time partiel 1…」
+  const sumName = names.find(n => /\.csv$/i.test(n) && !/^LAP_/i.test(n) && /^lap,time lap/i.test((txt(n).split("\n")[1] || "").trim()));
+  if (!sumName) throw new Error(".alf2 の中にラップタイムの表が見つかりません");
+  const sl = txt(sumName).split("\n").filter(l => l.trim() !== "");
+  const head = sl[0].split(","), cols = sl[1].split(",").map(c => c.trim().toLowerCase());
+  const ci = k => cols.indexOf(k);
+  const lapRows = {};
+  sl.slice(2).forEach(l => { const c = l.split(","); const no = parseInt(c[0], 10); if (!isNaN(no)) lapRows[no] = c; });
+  const lapFiles = {};
+  names.forEach(n => { const m = n.match(/^LAP_(\d+)_.*\.csv$/i); if (m) lapFiles[+m[1]] = n; });
+  const out = ["Lap;Time Lap;Strip;Time Strip;Time;RPM;Speed GPS;T1;Lat.;Lon."];
+  const nums = Object.keys(lapRows).map(Number).filter(no => lapFiles[no]).sort((a, b) => a - b);
+  if (!nums.length) throw new Error(".alf2 の中にラップごとのデータが見つかりません");
+  nums.forEach(no => {
+    const lr = lapRows[no], ms = Number(lr[ci("time lap")]);
+    const parts = []; for (let k = 1; k <= 6; k++){ const v = Number(lr[ci("time partiel " + k)]); if (v > 0) parts.push(v); }
+    const L = txt(lapFiles[no]).split("\n").filter(l => l.trim() !== "");
+    const h = L[0].split(",").map(c => c.trim().toLowerCase());
+    const ix = k => h.indexOf(k);
+    const iP = ix("partiel"), iR = ix("rpm"), iS = ix("speed gps"), iT = ix("t1"), iLa = ix("lat."), iLo = ix("lon.");
+    const rows = L.slice(1).map(l => l.split(","));
+    const dt = ms > 0 ? ms / 1000 / rows.length : 0.1;
+    let lastP = null;
+    rows.forEach((c, i) => {
+      const pn = iP >= 0 ? c[iP].trim() : "";
+      const newP = pn !== lastP; lastP = pn;
+      const pk = Number(pn) - 1;
+      const sc = (j, f, d) => j >= 0 && c[j] !== undefined && c[j].trim() !== "" ? (Number(c[j]) / f).toFixed(d) : "";
+      out.push([i === 0 ? no : "", i === 0 && ms > 0 ? (ms / 1000).toFixed(3) : "",
+        newP ? pn : "", newP && parts[pk] ? (parts[pk] / 1000).toFixed(3) : "",
+        (i * dt).toFixed(3), iR >= 0 ? c[iR] : "", sc(iS, 10, 1), sc(iT, 10, 1), sc(iLa, 1e6, 6), sc(iLo, 1e6, 6)].join(";"));
+    });
+  });
+  // 日付（日-月-年）・時刻・サーキット
+  const dm = (head[0] || "").match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  const meta = {};
+  if (dm) meta.date = `${dm[3]}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}`;
+  if (/^\d{1,2}:\d{2}$/.test((head[1] || "").trim())) meta.time = head[1].trim().padStart(5, "0");
+  const cn = ALF_CIRCUITS.find(([re]) => re.test(head[4] || "")); if (cn) meta.circuit = cn[1];
+  return { text: out.join("\n") + "\n", meta, note: `Alfanoの元ファイル（.alf2）から読み込み：${nums.length}周（ラップごとの記録 約${Math.round(1 / ((Number(lapRows[nums[0]][ci("time lap")]) / 1000) / txt(lapFiles[nums[0]]).split("\n").filter(l => l.trim()).slice(1).length))}Hz）` };
+}
+
 async function readFiles(files){
   const ses = $("impSession").value.trim();
   const forced = $("impEnc").value;
@@ -888,6 +962,17 @@ async function readFiles(files){
   const errors = [];
   for (const f of [...files]){
     try {
+      const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+      if (head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04){
+        if (!/\.(alf2|zip)$/i.test(f.name)){ errors.push(`${f.name}：圧縮ファイルです。Alfanoの .alf2 以外は読み込めません`); continue; }
+        const a = await alf2ToCSV(new Uint8Array(await f.arrayBuffer()));
+        const parsed = parseText(a.text);
+        if (parsed.error){ errors.push(`${f.name}：${parsed.error}`); continue; }
+        parsed.info.lines.unshift(a.note);
+        const d = addParsed({ name: f.name.replace(/\.(alf2|zip)$/i, ""), session: ses, file: f.name, raw: a.text, enc: "Alfano .alf2", logger: lg === "auto" ? "Alfano" : lg, parsed });
+        Object.keys(a.meta).forEach(k => { if (!d.meta[k]) d.meta[k] = a.meta[k]; });
+        continue;
+      }
       const { text, enc } = await decodeFile(f, forced);
       const parsed = parseText(text);
       if (parsed.error){ errors.push(`${f.name}：${parsed.error}`); continue; }
