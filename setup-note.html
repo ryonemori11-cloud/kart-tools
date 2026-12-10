@@ -173,6 +173,15 @@
   .ocrrow .raw{ display:block; font-size:11.5px; color:var(--sub2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .ocrbar{ height:8px; background:var(--card2); border-radius:4px; overflow:hidden; margin:10px 0; }
   .ocrbar i{ display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  .past{ background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-top:8px; font-size:13px; }
+  .past .h{ display:flex; justify-content:space-between; gap:8px; }
+  .past .h b{ font-size:14px; }
+  .past .c{ color:var(--sub); margin-top:2px; }
+  .past .p{ font-variant-numeric:tabular-nums; margin-top:3px; }
+  .past .p b{ font-size:14.5px; }
+  .past .near{ color:var(--accent); font-weight:600; }
+  .tgt{ display:grid; grid-template-columns:auto 1fr 1fr; gap:4px 10px; align-items:baseline; font-variant-numeric:tabular-nums; font-size:13px; }
+  .tgt b{ font-size:18px; }
   #toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:rgba(29,29,31,.92); color:#fff; padding:10px 18px; border-radius:980px;
     font-size:14px; z-index:50; opacity:0; transition:opacity .2s; pointer-events:none; }
   #toast.show{ opacity:1; }
@@ -235,6 +244,9 @@
         <div class="f wide">タイヤ<div class="frow"><select id="tMaker" aria-label="タイヤのメーカー" style="flex:1"></select><select data-f="tire" data-list="tires" aria-label="タイヤの銘柄" style="flex:1"></select></div></div>
       </div>
       </details>
+      <details class="sec" id="secPast"><summary><span class="st">このサーキットの過去</span><span class="sv" id="sumPast"></span></summary>
+        <div id="pastList"></div>
+      </details>
       <div class="f" style="margin-top:12px">セッション<div class="chips" data-chips="stype"></div></div>
 
       <h3>エア圧（kPa）</h3>
@@ -243,6 +255,13 @@
         <button id="btnPrevCold" class="secondary mini" type="button">前回のコールドを写す</button>
         <span id="prevInfo" class="sub small"></span>
       </div>
+      <details class="sec" id="secTarget"><summary><span class="st">狙いのホット圧から</span><span class="sv" id="sumTarget"></span></summary>
+        <div class="grid">
+          <label class="f">狙いのホット圧 フロント<input type="text" inputmode="decimal" id="tgtF" placeholder="例 100" autocomplete="off"></label>
+          <label class="f">狙いのホット圧 リア<input type="text" inputmode="decimal" id="tgtR" placeholder="例 104" autocomplete="off"></label>
+        </div>
+        <div id="tgtOut" style="margin-top:8px"></div>
+      </details>
 
       <h3>ギア</h3>
       <div class="gearbox">
@@ -321,7 +340,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：22</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：23</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1058,6 +1077,9 @@ function refreshDerived(){
   const rho = airDensity(r.airTemp, r.humidity, r.pressure);
   const pr = editing.ref ? airDensity(editing.ref.r.airTemp, editing.ref.r.humidity, editing.ref.r.pressure) : null;
   $("density").innerHTML = rho !== null ? `空気密度 <b>${rho.toFixed(3)}</b> kg/m³（標準大気比 ${(rho / 1.225 * 100).toFixed(1)}%）` + (pr !== null ? `　前回比 ${rho - pr >= 0 ? "+" : "−"}${Math.abs((rho - pr) / pr * 100).toFixed(1)}%` : "") : "";
+  updatePast();
+  if (document.activeElement !== $("tgtF") && document.activeElement !== $("tgtR")) loadTarget();
+  updateTarget();
   // 入力値の範囲チェック（保存は止めない）
   PFIELDS.forEach(f => { const v = r[f]; F(f).classList.toggle("bad", v !== null && (v < 20 || v > 250)); });
   ["gearF", "gearR"].forEach(f => { const v = r[f]; F(f).classList.toggle("bad", v !== null && (v < 5 || v > 120)); });
@@ -1065,6 +1087,104 @@ function refreshDerived(){
   const notes = Object.values(editing.notes);
   $("autoNote").hidden = !notes.length;
   $("autoNote").textContent = "自動入力：" + notes.join("　／　");
+}
+/* ---------- このサーキットの過去（気温・路面温度が近い順） ---------- */
+const condT = r => r.trackTemp != null ? { v: r.trackTemp, k: "路面" } : r.airTemp != null ? { v: r.airTemp, k: "気温" } : null;
+function tempGap(a, b){   // 同じ種類の温度どうしで差を出す
+  if (a.trackTemp != null && b.trackTemp != null) return { d: Math.abs(a.trackTemp - b.trackTemp), k: "路面" };
+  if (a.airTemp != null && b.airTemp != null) return { d: Math.abs(a.airTemp - b.airTemp), k: "気温" };
+  return null;
+}
+function pastCandidates(r){
+  const at = alive().filter(x => x.id !== r.id && x.circuit && x.circuit === r.circuit);
+  if (!r.circuit) return { list: [], why: "" };
+  let list = r.driverId ? at.filter(x => x.driverId === r.driverId) : [], why = "同じドライバー";
+  if (!list.length && r.className){ list = at.filter(x => norm(x.className) === norm(r.className)); why = "同じクラス"; }
+  if (!list.length){ list = at; why = "全員"; }
+  const hasT = condT(r);
+  list = list.map(x => ({ x, g: hasT ? tempGap(r, x) : null }));
+  list.sort((a, b) => a.g && b.g ? a.g.d - b.g.d || (sortKey(b.x) > sortKey(a.x) ? 1 : -1) : a.g ? -1 : b.g ? 1 : (sortKey(b.x) > sortKey(a.x) ? 1 : -1));
+  return { list, why, byTemp: !!hasT };
+}
+function pressLine(x, p){ const v = w => x["p" + w + p] == null ? "-" : fmtNum(x["p" + w + p]); return `前 <b>${v("FL")}</b>/<b>${v("FR")}</b>　後 <b>${v("RL")}</b>/<b>${v("RR")}</b>`; }
+function updatePast(){
+  const r = editing.rec, { list, why, byTemp } = pastCandidates(r);
+  if (!r.circuit){ $("sumPast").textContent = "サーキットを選ぶと出ます"; $("pastList").innerHTML = ""; return; }
+  if (!list.length){ $("sumPast").textContent = "まだ記録がありません"; $("pastList").innerHTML = ""; return; }
+  $("sumPast").textContent = `${why} ${list.length}件${byTemp ? "（温度が近い順）" : "（新しい順）"}`;
+  $("pastList").innerHTML = `<p class="sub small" style="margin:6px 0 0">${byTemp ? "今日の温度に近い日から並べています。" : "気温・路面温度が入ると、近い日から並べ替えます。"}</p>` + list.slice(0, 6).map(({ x, g }) => {
+    const ra = ratioOf(x.gearF, x.gearR), hasC = WHEELS.some(([w]) => x["p" + w + "c"] != null), hasH = WHEELS.some(([w]) => x["p" + w + "h"] != null);
+    const cond = [x.weather, x.airTemp != null ? `気温${fmtNum(x.airTemp)}℃` : "", x.trackTemp != null ? `路面${fmtNum(x.trackTemp)}℃` : "", x.surface].filter(Boolean).join("・");
+    return `<div class="past"><div class="h"><b>${esc(fmtDate(x))}</b><span class="sub">${esc([x.stype, why !== "同じドライバー" ? driverName(x.driverId) || x.driver : ""].filter(Boolean).join("・"))}</span></div>
+      ${cond || g ? `<div class="c">${esc(cond)}${g ? `　<span class="near">${g.k}差 ${fmtNum(Math.round(g.d * 10) / 10)}℃</span>` : ""}</div>` : ""}
+      ${hasC ? `<div class="p">コールド ${pressLine(x, "c")}</div>` : ""}${hasH ? `<div class="p">ホット　 ${pressLine(x, "h")}</div>` : ""}
+      <div class="p">${x.gearF != null && x.gearR != null ? `ギア <b>${x.gearF}×${x.gearR}</b>${ra !== null ? `（${ra.toFixed(3)}）` : ""}　` : ""}${x.tire ? esc(x.tire) + "　" : ""}${x.best ? `ベスト <b>${esc(x.best)}</b>${gapText(x)}` : ""}</div>
+      ${hasC || (x.gearF != null && x.gearR != null) ? `<div class="row" style="margin-top:6px"><button type="button" class="secondary mini" data-pastcopy="${esc(x.id)}">このコールドとギアを写す</button></div>` : ""}</div>`;
+  }).join("");
+}
+$("pastList").addEventListener("click", e => {
+  const b = e.target.closest("[data-pastcopy]"); if (!b || !editing) return;
+  const x = records.find(y => y.id === b.dataset.pastcopy); if (!x) return;
+  const fs = WHEELS.map(([w]) => "p" + w + "c").concat(["gearF", "gearR"]).filter(f => x[f] != null);
+  fs.forEach(f => { editing.rec[f] = x[f]; delete editing.autoPref[f]; editing.touched.add(f); writeField(f); F(f).classList.remove("auto"); });
+  refreshDerived(); saveDraft(); toast(`${fmtDate(x)} のコールドとギアを写しました`);
+});
+/* ---------- 狙いのホット圧 → 入れるコールド圧 ---------- */
+function riseStats(r){
+  // コールドとホットの両方がある記録の上がり幅を、条件が近いものほど重くして平均する
+  const all = alive().filter(x => x.id !== r.id && WHEELS.some(([w]) => x["p" + w + "c"] != null && x["p" + w + "h"] != null));
+  const tm = t => tireMaker(t);
+  let pool = all.filter(x => x.circuit === r.circuit && (!r.tire || tm(x.tire) === tm(r.tire))), scope = "このサーキット・同じタイヤメーカー";
+  if (pool.length < 2){ pool = all.filter(x => x.circuit === r.circuit); scope = "このサーキット"; }
+  if (pool.length < 2 && r.tire){ pool = all.filter(x => tm(x.tire) === tm(r.tire)); scope = "同じタイヤメーカー（全サーキット）"; }
+  if (pool.length < 2){ pool = all; scope = "すべての記録"; }
+  const out = {};
+  WHEELS.forEach(([w]) => {
+    let sw = 0, sv = 0, n = 0;
+    pool.forEach(x => {
+      const c = x["p" + w + "c"], h = x["p" + w + "h"]; if (c == null || h == null) return;
+      const g = tempGap(r, x);
+      let wt = g ? 1 / (1 + g.d / 5) : 0.5;
+      if (r.className && norm(x.className) === norm(r.className)) wt *= 1.5;
+      if (r.driverId && x.driverId === r.driverId) wt *= 1.2;
+      sw += wt; sv += wt * (h - c); n++;
+    });
+    out[w] = n ? { rise: sv / sw, n } : null;
+  });
+  return { out, scope, n: pool.length, byTemp: !!condT(r) };
+}
+function updateTarget(){
+  const r = editing.rec, tF = parseNum($("tgtF").value), tR = parseNum($("tgtR").value);
+  const st = riseStats(r), any = WHEELS.some(([w]) => st.out[w]);
+  if (!any){ $("sumTarget").textContent = "コールドとホットの両方が入った記録がまだありません"; $("tgtOut").innerHTML = ""; return; }
+  if (tF == null && tR == null){
+    $("sumTarget").textContent = "入れるコールドの目安を出します";
+    $("tgtOut").innerHTML = `<p class="sub small" style="margin:0">狙いのホット圧を入れると、過去の上がり幅から入れるコールド圧の目安を出します。</p>`; return;
+  }
+  const tgt = w => w[0] === "F" ? tF : tR;
+  const cold = {}; WHEELS.forEach(([w]) => { const s = st.out[w], t = tgt(w); cold[w] = s && t != null ? Math.round((t - s.rise) * 2) / 2 : null; });
+  $("sumTarget").textContent = `コールド目安 前 ${fmtNum(cold.FL) || "-"}/${fmtNum(cold.FR) || "-"}・後 ${fmtNum(cold.RL) || "-"}/${fmtNum(cold.RR) || "-"}`;
+  const cell = w => { const s = st.out[w]; return s ? `<div><b>${cold[w] != null ? fmtNum(cold[w]) : "-"}</b><div class="sub small">上がり ${s.rise >= 0 ? "+" : ""}${s.rise.toFixed(1)}（${s.n}件）</div></div>` : `<div>-</div>`; };
+  $("tgtOut").innerHTML = `<div class="tgt"><span class="sub small"></span><span class="sub small">左</span><span class="sub small">右</span>
+      <span class="sub small">前</span>${cell("FL")}${cell("FR")}<span class="sub small">後</span>${cell("RL")}${cell("RR")}</div>
+    <p class="sub small" style="margin:8px 0 0">根拠：${esc(st.scope)}の ${st.n}件。${st.byTemp ? "今日の温度に近い日" : "（温度が入ると近い日を重くします）"}${st.byTemp ? "、" : ""}同じクラス・同じドライバーの記録を重くしています。あくまで目安です。</p>
+    <div class="row" style="margin-top:8px"><button type="button" class="secondary mini" id="btnTgtApply">この値をコールドに入れる</button></div>`;
+}
+["tgtF", "tgtR"].forEach(id => $(id).addEventListener("input", () => {
+  if (!editing) return;
+  settings.targetHot = settings.targetHot || {}; const k = norm(editing.rec.className) || "_";
+  settings.targetHot[k] = { F: $("tgtF").value, R: $("tgtR").value }; saveSettings(); updateTarget();
+}));
+$("tgtOut").addEventListener("click", e => {
+  if (e.target.id !== "btnTgtApply" || !editing) return;
+  const st = riseStats(editing.rec), tF = parseNum($("tgtF").value), tR = parseNum($("tgtR").value);
+  WHEELS.forEach(([w]) => { const s = st.out[w], t = w[0] === "F" ? tF : tR; if (!s || t == null) return;
+    const f = "p" + w + "c"; editing.rec[f] = Math.round((t - s.rise) * 2) / 2; delete editing.autoPref[f]; editing.touched.add(f); writeField(f); F(f).classList.remove("auto"); });
+  refreshDerived(); saveDraft(); toast("コールドに目安の値を入れました");
+});
+function loadTarget(){
+  const t = (settings.targetHot || {})[norm(editing.rec.className) || "_"] || {};
+  $("tgtF").value = t.F || ""; $("tgtR").value = t.R || "";
 }
 // 新規・編集を開く
 async function openEditor(rec, opts = {}){
@@ -1091,7 +1211,7 @@ async function openEditor(rec, opts = {}){
   if (isNew && !opts.base){ applyDriver(); applyClass(); }
   applyRef();
   $("secBasic").open = !(r.circuit && r.driverId && r.className);
-  $("secWx").open = false; $("secResult").open = false; $("secCar").open = false;
+  $("secWx").open = false; $("secResult").open = false; $("secCar").open = false; $("secPast").open = false; $("secTarget").open = false;
   show("edit");
   if (opts.focus){ const el = F(opts.focus); if (el) setTimeout(() => { el.focus(); el.scrollIntoView({ block: "center" }); }, 50); }
   if (isNew){
