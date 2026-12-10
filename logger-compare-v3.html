@@ -52,7 +52,8 @@
   select{ padding-right:28px; }
   input:focus, select:focus, textarea:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,113,227,.18); }
   textarea{ width:100%; resize:vertical; }
-  .fl{ display:inline-flex; align-items:center; gap:8px; font-size:13.5px; color:var(--sub); }
+  .fl{ display:inline-flex; align-items:center; gap:8px; font-size:13.5px; color:var(--sub); max-width:100%; min-width:0; }
+  .fl select{ min-width:0; max-width:100%; text-overflow:ellipsis; }
   .drop{ border:1.5px dashed #c7c7cc; border-radius:14px; padding:22px; text-align:center; color:var(--sub);
     font-size:13.5px; margin-top:16px; background:var(--card2); transition:all .15s; }
   .drop.over{ border-color:var(--accent); background:var(--accent-bg); color:var(--accent); }
@@ -61,7 +62,7 @@
   .panel{ background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-top:14px; }
   /* datasets */
   .dsgrid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; margin-top:16px; }
-  .ds{ background:var(--card2); border:1px solid var(--line); border-radius:16px; padding:16px 18px; }
+  .ds{ background:var(--card2); border:1px solid var(--line); border-radius:16px; padding:16px 18px; min-width:0; overflow-wrap:anywhere; }
   .dshead{ display:flex; align-items:center; gap:8px; }
   .dshead .dsName{ flex:1; font-weight:600; width:0; }
   .dsrow2 .dsLogger{ flex:none; width:128px; }
@@ -111,7 +112,7 @@
   .chk{ display:inline-flex; align-items:center; gap:6px; font-size:13.5px; }
   .chk input{ accent-color:var(--accent); width:16px; height:16px; }
   .legend{ display:flex; flex-wrap:wrap; gap:6px 18px; font-size:13px; margin-top:14px; }
-  .legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .legend span{ display:inline-flex; align-items:center; gap:6px; min-width:0; overflow-wrap:anywhere; }
   #deltaSum{ font-size:13px; color:var(--sub); margin-top:6px; }
   #deltaSum b{ color:var(--txt); font-variant-numeric:tabular-nums; }
   .chartScroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:12px; }
@@ -122,11 +123,26 @@
   .mapRow{ display:flex; flex-wrap:wrap; gap:18px; margin-top:16px; align-items:flex-start; }
   .mapBox{ flex:0 0 360px; max-width:100%; }
   #map{ background:var(--card2); border:1px solid var(--line); border-radius:14px; cursor:crosshair; touch-action:manipulation; }
-  #mapNote{ font-size:12.5px; color:var(--sub); margin-top:6px; }
+  #mapNote{ font-size:12.5px; color:var(--sub); margin-top:6px; overflow-wrap:anywhere; }
   .cornerBox{ flex:1 1 380px; min-width:0; }
   .cornerBox h3{ font-size:15px; font-weight:600; margin:0 0 6px; }
   td.up{ color:var(--green); } td.down{ color:var(--red); }
   @media (max-width:700px){ .mapBox{ flex:1 1 100%; } }
+  .gside{ margin-top:16px; }
+  .cornerBox{ margin-top:18px; }
+  /* パソコンの広い画面：グラフの枠を画面いっぱいに広げ、コース図をグラフの右に置いて、下に見進めても付いてくるようにする */
+  /* 画面の隅に浮かべたコース図（グラフを見ている間だけ） */
+  .mapBox.float{ position:fixed; right:14px; bottom:14px; width:min(44vw, 230px); z-index:40; background:var(--card); border-radius:14px; overflow:hidden;
+    box-shadow:0 2px 6px rgba(0,0,0,.08), 0 12px 32px rgba(0,0,0,.16); }
+  .mapBox.float #mapNote{ display:none; }
+  .zoomSeg button{ min-width:44px; }
+  @media (min-width:1400px){
+    #graphCard{ width:min(calc(100vw - 64px), 1900px); margin-left:calc(50% - min(50vw - 32px, 950px)); }
+    .gbody{ display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:20px; align-items:start; margin-top:12px; }
+    .gmain{ grid-column:1; grid-row:1; min-width:0; }
+    .gside{ grid-column:2; grid-row:1; position:sticky; top:12px; margin-top:12px; }
+    .gside .mapBox{ flex:none; }
+  }
   .circ-list{ margin:10px 0 0; padding:0; list-style:none; }
   .circ-list li{ display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
   .circ-list li span.c{ color:var(--sub2); font-size:12.5px; font-variant-numeric:tabular-nums; }
@@ -135,7 +151,7 @@
     .wrap{ padding:26px 12px 56px; }
     header h1{ font-size:28px; }
     .card{ padding:20px 16px; border-radius:16px; }
-    .dsgrid{ grid-template-columns:1fr; }
+    .dsgrid{ grid-template-columns:minmax(0, 1fr); }
     input[type=text], input[type=date], input[type=time], select, textarea{ font-size:16px; }
   }
 </style>
@@ -154,7 +170,7 @@
   <main>
   <section class="card">
     <h2>データの読み込み</h2>
-    <p class="lead">（版19）純正ソフトで書き出したCSVか、Alfano（ADA PRO）が保存した元のファイル（.alf2）をそのまま読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
+    <p class="lead">（版20）純正ソフトで書き出したCSVか、Alfano（ADA PRO）が保存した元のファイル（.alf2）をそのまま読み込みます。1ファイル＝1データセット。列名・文字コード・区切り文字は自動で判定し、結果を各データセットの「読み込み結果」に表示します。</p>
     <div class="row">
       <label class="btn">ファイルを選択<input type="file" id="impFile" multiple hidden></label>
       <label class="fl">セッション名 <input type="text" id="impSession" placeholder="例：午前フリー" size="14"></label>
@@ -195,7 +211,7 @@
     <p class="sub small" style="margin-top:10px">行をタップすると、そのラップをグラフのラップ比較にセットします（基準はベストラップ）。「種別」でアウト・インなどを指定すると、ベスト・理論ベスト・統計から除外されます。「自動」は読み込み時に自動で付けた種別です。回転/速度は、速度30km/h以上での回転数÷速度の中央値です（ギア比の確認用）。</p>
   </section>
 
-  <section class="card">
+  <section class="card" id="graphCard">
     <h2>グラフ</h2>
     <div class="row">
       <span class="seg"><button id="modeDs" class="on">データセット比較</button><button id="modeLap">ラップ比較</button></span>
@@ -216,16 +232,20 @@
       <label class="chk"><input type="checkbox" id="chRpm" checked>回転数</label>
       <label class="chk"><input type="checkbox" id="chEgt" checked>排気温度</label>
       <label class="chk"><input type="checkbox" id="chWater" checked>水温</label>
+      <span class="spacer"></span>
+      <label class="fl">横幅 <span class="seg zoomSeg" id="zoomSeg"><button data-z="1" class="on">×1</button><button data-z="2">×2</button><button data-z="4">×4</button></span></label>
     </div>
     <div class="legend" id="legend"></div>
     <div id="deltaSum"></div>
     <div id="lapDiff" class="sub" style="margin-top:4px"></div>
-    <div class="mapRow">
-      <div class="mapBox"><canvas id="map"></canvas><div id="mapNote"></div></div>
-      <div class="cornerBox"><h3>コーナー別の最低速度</h3><div class="tbl" id="cornerWrap"></div></div>
+    <div class="gbody">
+      <div class="gside"><div class="mapBox"><canvas id="map"></canvas><div id="mapNote"></div></div></div>
+      <div class="gmain">
+        <div class="chartScroll"><canvas id="chart"></canvas></div>
+        <div id="readout"></div>
+        <div class="cornerBox"><h3>コーナー別の最低速度</h3><div class="tbl" id="cornerWrap"></div></div>
+      </div>
     </div>
-    <div class="chartScroll"><canvas id="chart"></canvas></div>
-    <div id="readout"></div>
     <p class="sub small" style="margin-top:10px">横軸は、速度を積算して求めた距離を各ラップの周長で0〜100%にそろえたものです（推定値）。ロガーのメーカーや記録の細かさが違っても、同じ位置を重ねて比べられます。デルタは基準より遅いと上、速いと下で、右端の値はラップタイムの差と一致します。速度の無いデータは時間の割合で表示し、デルタは出しません。<br>C1・C2… は基準ラップの速度の谷（コーナー）に自動で付けた番号です。GPSの緯度・経度があるCSVではコース図を描き、カーソルの位置を点で示します（コース図をタップするとその位置にカーソルが移ります）。</p>
   </section>
 
@@ -300,7 +320,7 @@ const CIRCUIT_DEFAULTS_VER = 3;
 let settings = { circuits: DEFAULT_CIRCUITS.map(({ since, ...c }) => c), lastExport: null, circuitDefaultsVer: CIRCUIT_DEFAULTS_VER };
 let storageOK = true, persisted = null, undoInfo = null;
 const openState = new Set();   // 開いている details（"id:sec"）
-let chartMode = "ds", cursorFrac = null, chartState = null;
+let chartMode = "ds", cursorFrac = null, chartState = null, chartZoom = Number(localStorage.getItem("loggerChartZoom")) || 1;
 
 const META_DEFAULT = { date:"", time:"", circuit:"", weather:"", airTemp:"", trackTemp:"", humidity:"", pressure:"", weatherNote:"",
   airFLc:"", airFLh:"", airFRc:"", airFRh:"", airRLc:"", airRLh:"", airRRc:"", airRRh:"",
@@ -1586,7 +1606,7 @@ function renderChart(){
     : (series.length >= 2 && !useDist ? "速度データが無いため、デルタは表示できません。" : "");
 
   const box = cv.parentElement;
-  const W = Math.max(box.clientWidth || 900, 760);
+  const W = Math.round(Math.max(box.clientWidth || 900, 760) * chartZoom);
   const panels = [];
   if (deltas.length) panels.push({ kind: "delta", h: 130 });
   chans.forEach(c => panels.push({ kind: "chan", c, h: 140 }));
@@ -1787,19 +1807,50 @@ function renderMapAndCorners(series, xs, ref, corners, useDist){
     });
   }
   note.textContent = `GPSの位置から描いたコース図（${series[pi].label}）。`;
-  mapState = { pts: pts.map(p => { const [x, y] = toPx(p.la, p.lo); return { x, y, f: p.f }; }) };
+  mapState = { w: W, pts: pts.map(p => { const [x, y] = toPx(p.la, p.lo); return { x, y, f: p.f }; }) };
 }
 $("map").addEventListener("pointerdown", e => {
   if (!mapState) return;
-  const r = $("map").getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const r = $("map").getBoundingClientRect(), k = (mapState.w || r.width) / (r.width || 1), mx = (e.clientX - r.left) * k, my = (e.clientY - r.top) * k;
   let best = null, bd = Infinity;
   mapState.pts.forEach(p => { const d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < bd){ bd = d; best = p; } });
-  if (best && bd < 900){ cursorFrac = Math.min(1, Math.max(0, best.f)); renderChart(); }
+  if (best && bd < 900){ cursorFrac = Math.min(1, Math.max(0, best.f)); renderChart(); scrollChartToCursor(); }
 });
 $("cornerWrap").addEventListener("click", e => {
   const tr = e.target.closest("tr[data-frac]"); if (!tr) return;
-  cursorFrac = Number(tr.dataset.frac); renderChart();
+  cursorFrac = Number(tr.dataset.frac); renderChart(); scrollChartToCursor();
 });
+// 横に広げている時、カーソルが見える所までグラフを横にずらす
+function scrollChartToCursor(){
+  if (!chartState || cursorFrac === null) return;
+  const sc = $("chart").parentElement, x = chartState.padL + cursorFrac * chartState.plotW;
+  if (x < sc.scrollLeft + 70 || x > sc.scrollLeft + sc.clientWidth - 30) sc.scrollLeft = Math.max(0, x - sc.clientWidth / 2);
+}
+$("zoomSeg").addEventListener("click", e => {
+  const b = e.target.closest("button[data-z]"); if (!b) return;
+  const sc = $("chart").parentElement, mid = chartState ? (sc.scrollLeft + sc.clientWidth / 2 - chartState.padL) / chartState.plotW : 0;
+  chartZoom = Number(b.dataset.z); try { localStorage.setItem("loggerChartZoom", String(chartZoom)); } catch (err){}
+  $("zoomSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  renderChart();
+  if (chartState) sc.scrollLeft = Math.max(0, chartState.padL + (cursorFrac !== null ? cursorFrac : mid) * chartState.plotW - sc.clientWidth / 2);
+});
+$("zoomSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", Number(x.dataset.z) === chartZoom));
+// 画面が狭い時：コース図が画面の上に外れ、グラフを見ている間は、コース図を画面の右下に小さく浮かべる
+let floatRaf = false;
+function updateFloatMap(){
+  floatRaf = false;
+  const box = document.querySelector(".mapBox"), side = document.querySelector(".gside"), cv = $("map");
+  if (!box || !side) return;
+  const cr = $("chart").getBoundingClientRect(), sr = side.getBoundingClientRect();
+  const want = innerWidth < 1400 && !cv.hidden && !!mapState && cr.top < innerHeight - 80 && cr.bottom > 120 && sr.bottom < 60;
+  if (want === box.classList.contains("float")) return;
+  if (want){ side.style.minHeight = side.offsetHeight + "px"; box.classList.add("float"); }
+  else { box.classList.remove("float"); side.style.minHeight = ""; }
+  renderChart();
+}
+const reqFloat = () => { if (!floatRaf){ floatRaf = true; requestAnimationFrame(updateFloatMap); } };
+window.addEventListener("scroll", reqFloat, { passive: true });
+window.addEventListener("resize", reqFloat);
 let rafPending = false;
 function setCursorFromEvent(e){
   if (!chartState) return;
