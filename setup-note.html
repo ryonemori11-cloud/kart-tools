@@ -142,6 +142,12 @@
   .gstat span{ background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:6px 10px; font-size:13px; font-variant-numeric:tabular-nums; }
   .gstat b{ font-size:15px; }
   .empty{ color:var(--sub2); font-size:14px; }
+  .rec.fold{ padding-top:10px; padding-bottom:10px; }
+  .rec .line2{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px; }
+  .rec .bt{ font-size:14px; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .rec .tgl{ flex:none; }
+  #lookSummary{ scroll-margin-top:80px; }
+  .sumdet summary{ cursor:pointer; font-size:14px; color:var(--sub); }
   .list li{ display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
   .list{ list-style:none; margin:8px 0 0; padding:0; }
   .list .c{ color:var(--sub2); font-size:12px; }
@@ -175,6 +181,7 @@
           <label class="f wide">キーワード<input type="search" id="fText" placeholder="フレーム・エンジン・メモなど"></label>
         </div>
       </details>
+      <button id="btnSearch" type="button" style="width:100%; margin-top:12px; padding:12px; font-size:16px">検索</button>
     </div>
     <div id="lookSummary"></div>
     <div id="lookList"></div>
@@ -280,7 +287,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：15</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：16</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1005,14 +1012,23 @@ function gapText(r){
   const g = a - b;
   return g <= 0.0005 ? `（セッション最速）` : `（トップ ${esc(r.topBest)}、+${g.toFixed(3)}）`;
 }
+const openIds = new Set();
 function recCard(r, highlight = false){
+  const who = [driverName(r.driverId) || r.driver, r.className].filter(x => x && String(x).trim()).join("・");
+  const res = [r.best ? `ベスト ${esc(r.best)}` : "", r.pos != null ? `${fmtNum(r.pos)}位${r.entrants != null ? "／" + fmtNum(r.entrants) + "台" : ""}` : ""].filter(Boolean).join("　");
+  const head = `${highlight ? `<div class="tag">最新の記録</div>` : ""}
+    <div class="rh"><b>${esc(fmtDate(r))}</b><span class="sub">${esc(r.stype || "")}</span></div>`;
+  if (!openIds.has(r.id)){
+    return `<div class="card rec fold ${highlight ? "hl" : ""}" data-id="${esc(r.id)}">${head}
+    <div class="line2"><span class="meta" style="margin:0">${esc(who || r.circuit || "")}</span><button class="secondary mini tgl" data-act="open">詳細 ▼</button></div>
+    ${res ? `<div class="bt">${res}</div>` : ""}</div>`;
+  }
   const ra = ratioOf(r.gearF, r.gearR);
   const rho = airDensity(r.airTemp, r.humidity, r.pressure);
   const cond = [r.weather, r.airTemp != null ? `気温${fmtNum(r.airTemp)}℃` : "", r.trackTemp != null ? `路面${fmtNum(r.trackTemp)}℃` : "", r.humidity != null ? `湿度${fmtNum(r.humidity)}%` : "", rho !== null ? `空気密度${rho.toFixed(3)}` : "", r.surface].filter(Boolean).join("・");
   const noHot = WHEELS.every(([w]) => r["p" + w + "h"] == null);
   return `<div class="card rec ${highlight ? "hl" : ""}" data-id="${esc(r.id)}">
-    ${highlight ? `<div class="tag">最新の記録</div>` : ""}
-    <div class="rh"><b>${esc(fmtDate(r))}</b><span class="sub">${esc(r.stype || "")}</span></div>
+    ${head}
     <div class="meta">${esc([r.circuit, driverName(r.driverId) || r.driver, r.className, r.tire + (r.tireHeats != null ? `（${r.tireHeats}ヒート目）` : "")].filter(x => x && x.trim()).join("　／　"))}</div>
     ${pressTable(r)}
     <div class="kvs">
@@ -1029,16 +1045,23 @@ function recCard(r, highlight = false){
       ${noHot ? `<button class="mini" data-act="hot">ホット圧を入れる</button>` : ""}
       <button class="secondary mini" data-act="copy">これをもとに新規</button>
       <button class="plain mini" data-act="edit">編集</button>
+      <button class="plain mini" data-act="close">閉じる ▲</button>
     </div></div>`;
 }
 let lookLimit = 30;
+let searched = null;   // 「検索」を押したときの条件（押すまでは null で結果を出さない）
 function renderLook(){
   renderFilters();
   { const fl = settings.filters, a = [fl.className, fl.tire, driverName(fl.driverId), fl.text ? "「" + fl.text + "」" : ""].filter(Boolean);
     $("sumFilter").textContent = a.length ? a.join("・") : "クラス・タイヤ・ドライバー・キーワード"; }
-  const list = filtered();
-  const fl = settings.filters;
   const sum = $("lookSummary");
+  if (alive().length && !searched){
+    sum.innerHTML = `<div class="card"><p class="empty" style="margin:0">条件を選んで「検索」を押すと、記録が出ます。</p></div>`;
+    $("lookList").innerHTML = ""; return;
+  }
+  const cur = settings.filters; settings.filters = searched || cur;
+  let list; try { list = filtered(); } finally { settings.filters = cur; }
+  const fl = searched || cur;
   if (!alive().length){
     sum.innerHTML = `<div class="card"><p class="empty" style="margin:0">まだ記録がありません。下の「＋ 新しい記録」から始めてください。ロガー解析で入力したセット記録は「設定・保存」→「ファイルから読み込む」で取り込めます。</p></div>`;
     $("lookList").innerHTML = ""; return;
@@ -1051,9 +1074,13 @@ function renderLook(){
   // 上昇幅の平均
   const rises = WHEELS.map(([w, n]) => { const v = list.filter(r => r["p" + w + "c"] != null && r["p" + w + "h"] != null).map(r => r["p" + w + "h"] - r["p" + w + "c"]); return { n, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, cnt: v.length }; });
   const title = [fl.circuit, fl.className, fl.tire].filter(Boolean).join(" × ") || "すべての記録";
-  sum.innerHTML = `<div class="card"><h2>${esc(title)}　<span class="sub">${list.length}件</span></h2>
+  const hasSum = gs.length || rises.some(x => x.avg !== null);
+  const changed = searched && JSON.stringify(searched) !== JSON.stringify(cur);
+  sum.innerHTML = `<div class="card">${changed ? `<p class="sub small" style="margin:0 0 6px; color:var(--orange)">条件が変わりました。「検索」を押すと結果が新しくなります。</p>` : ""}<h2 style="margin-bottom:4px">${esc(title)}　<span class="sub">${list.length}件</span></h2>
+    ${hasSum ? `<details class="sumdet"><summary>使ったギア・エアの上がり幅を見る</summary><div style="margin-top:8px">` : ""}
     ${gs.length ? `<div class="sub small" style="margin-bottom:6px">使ったギア（多い順）</div><div class="gstat">${gs.map(x => `<span><b>${x.k}</b>（${x.ra.toFixed(3)}）${x.n}回・最終 ${esc(x.last.date ? x.last.date.slice(5).replace("-", "/") : "-")}</span>`).join("")}</div>` : ""}
     ${rises.some(x => x.avg !== null) ? `<div class="sub small" style="margin:12px 0 6px">コールド→ホットの平均上昇（kPa）</div><div class="gstat">${rises.map(x => `<span>${x.n} <b>${x.avg !== null ? (x.avg >= 0 ? "+" : "") + x.avg.toFixed(1) : "-"}</b>${x.cnt ? `（${x.cnt}件）` : ""}</span>`).join("")}</div>` : ""}
+    ${hasSum ? `</div></details>` : ""}
   </div>`;
   $("lookList").innerHTML = list.slice(0, lookLimit).map((r, i) => recCard(r, i === 0)).join("") +
     (list.length > lookLimit ? `<div class="row" style="justify-content:center; margin-top:12px"><button class="secondary" id="btnMore">さらに表示（残り${list.length - lookLimit}件）</button></div>` : "");
@@ -1064,9 +1091,16 @@ function renderLook(){
   if (id === "fClass") fl.className = $(id).value;
   if (id === "fTire") fl.tire = $(id).value;
   if (id === "fDriver") fl.driverId = $(id).value;
-  lookLimit = 30; saveSettings(); renderLook();
+  saveSettings(); renderLook();
 }));
+function doSearch(){
+  clearTimeout(textTimer); settings.filters.text = $("fText").value; saveSettings();
+  searched = { ...settings.filters }; lookLimit = 30; openIds.clear(); renderLook();
+  const s = $("lookSummary"); if (s.scrollIntoView) s.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 let textTimer = null;
+$("btnSearch").addEventListener("click", () => doSearch());
+$("fText").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("fText").blur(); doSearch(); } });
 $("fText").addEventListener("input", () => { clearTimeout(textTimer); textTimer = setTimeout(() => { settings.filters.text = $("fText").value; saveSettings(); renderLook(); }, 250); });
 $("btnHere").addEventListener("click", async () => {
   toast("現在地を確認中…");
@@ -1078,6 +1112,11 @@ $("lookList").addEventListener("click", e => {
   if (e.target.id === "btnMore"){ lookLimit += 30; renderLook(); return; }
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const r = records.find(x => x.id === b.closest(".rec").dataset.id); if (!r) return;
+  if (b.dataset.act === "open" || b.dataset.act === "close"){
+    if (b.dataset.act === "open") openIds.add(r.id); else openIds.delete(r.id);
+    const i = [...$("lookList").querySelectorAll(".rec")].indexOf(b.closest(".rec"));
+    b.closest(".rec").outerHTML = recCard(r, i === 0); return;
+  }
   if (b.dataset.act === "edit") openEditor(r);
   if (b.dataset.act === "hot") openEditor(r, { focus: "pFLh" });
   if (b.dataset.act === "copy") openEditor(null, { base: r });
