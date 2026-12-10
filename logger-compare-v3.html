@@ -553,7 +553,7 @@ function pickCol(H, used, exact, partial = [], exclude = []){
 function guessLogger(text){
   const head = text.slice(0, 4000).toLowerCase();
   if (/aim csv|race ?studio|mychron|beacon markers/.test(head)) return "Aim";
-  if (/alfano/.test(head)) return "Alfano";
+  if (/alfano|time strip/.test(head)) return "Alfano";
   if (/unipro|unigo/.test(head)) return "Unipro";
   return "";
 }
@@ -597,7 +597,7 @@ function parseText(text){
 
   // 列の割り当て（完全一致 → 部分一致、使った列は使わない）
   const used = new Set();
-  let cTotal = pickCol(H, used, ["laptime","ラップタイム","lap時間","totaltime","total","合計","タイム","segmenttime"], ["laptime","ラップタイム","totaltime"], ["dist","距離","best","ベスト","max","min"]);
+  let cTotal = pickCol(H, used, ["laptime","timelap","ラップタイム","lap時間","totaltime","total","合計","タイム","segmenttime"], ["laptime","timelap","ラップタイム","totaltime"], ["dist","距離","best","ベスト","max","min"]);
   const cLap = pickCol(H, used, ["lap","laps","lapno","lapnr","lapnumber","lap#","ラップ","ラップ数","ラップno","周回","周","周回数","segment"], ["lapno","lapnum","ラップ番号","周回","lap","ラップ"], ["time","タイム","時間","dist","距離","sector","セクター","区間","speed","速度"]);
   const cSec = [];
   for (let s = 1; s <= 9; s++){
@@ -606,11 +606,23 @@ function parseText(text){
     if (i < 0) break;
     used.add(i); cSec.push(i);
   }
+  // Alfano：区間番号（Strip）と区間タイム（Time Strip）の列。各区間の行に区間タイムが入る
+  const cStripT = cSec.length ? -1 : pickCol(H, used, ["timestrip","striptime"], ["timestrip","striptime"], MM);
+  const cStrip = cStripT >= 0 ? pickCol(H, used, ["strip","stripno","stripnumber"]) : -1;
   let cTime = pickCol(H, used, ["time","times","timems","時間","時刻","経過時間","elapsed","elapsedtime","sessiontime","timestamp","t"], ["time","時間","経過","時刻"], ["lap","ラップ","sector","セクター","区間","best","ベスト","date","日付"]);
   const cRpm = pickCol(H, used, ["rpm","回転数","回転","エンジン回転","enginespeed","engspeed","revs"], ["rpm","回転","revs","enginespeed"], MM);
   const cSpeed = pickCol(H, used, ["speed","速度","車速","gpsspeed","speedgps","velocity","kmh","spd"], ["speed","速度","車速","velocity","kmh"], MM);
-  const cEgt = pickCol(H, used, ["egt","排気温度","排気温","排温","exhaust","exhausttemp"], ["egt","exhaust","排気","排温"], MM);
-  const cWater = pickCol(H, used, ["water","watertemp","水温","coolant","h2o","wtemp","冷却水温"], ["water","水温","coolant","h2o","wtemp","冷却水"], MM);
+  let cEgt = pickCol(H, used, ["egt","排気温度","排気温","排温","exhaust","exhausttemp"], ["egt","exhaust","排気","排温"], MM);
+  let cWater = pickCol(H, used, ["water","watertemp","水温","coolant","h2o","wtemp","冷却水温"], ["water","水温","coolant","h2o","wtemp","冷却水"], MM);
+  // 名前だけでは分からない温度列（Alfanoの T1・T2 など）は、値の大きさで水温か排気温度かを決める
+  const tempGuess = [];
+  H.forEach((h, j) => {
+    if (used.has(j) || !/^(t|temp|temperature|温度)\d$/.test(h)) return;
+    const v = []; for (let i = 0; i < data.length && v.length < 3000; i += Math.max(1, Math.floor(data.length / 3000))){ const n = num(data[i][j]); if (n !== null && n > 0 && n < 999) v.push(n); }
+    const md = median(v); if (md === null) return;
+    if (md <= 150 && cWater < 0){ cWater = j; used.add(j); tempGuess.push(`${headers[j]}は値が${md.toFixed(1)}℃前後のため水温として扱いました`); }
+    else if (md > 150 && cEgt < 0){ cEgt = j; used.add(j); tempGuess.push(`${headers[j]}は値が${Math.round(md)}℃前後のため排気温度として扱いました`); }
+  });
   const cLat = pickCol(H, used, ["lat","latitude","緯度","gpslat","gpslatitude"], ["latitude","緯度","gpslat"]);
   const cLon = pickCol(H, used, ["lon","long","lng","longitude","経度","gpslon","gpslong","gpslng","gpslongitude"], ["longitude","経度","gpslon","gpslong","gpslng"]);
   const hasGps = cLat >= 0 && cLon >= 0;
@@ -660,6 +672,9 @@ function parseText(text){
   if (PT) assigned.push("ラップタイム=" + colName(cTotal) + (PT.ms ? "（ミリ秒→秒）" : ""));
   if (cLap >= 0) assigned.push("ラップ=" + colName(cLap));
   if (cSec.length) assigned.push("セクター=" + cSec.map(colName).join("") + (PS.some(p => p.ms) ? "（ミリ秒→秒）" : ""));
+  const PST = cStripT >= 0 ? lapTimeParser(cStripT) : null;
+  if (PST) assigned.push("セクター=" + colName(cStripT) + (cStrip >= 0 ? "＋" + colName(cStrip) : "") + "（区間ごと）" + (PST.ms ? "（ミリ秒→秒）" : ""));
+  tempGuess.forEach(t => info.lines.push(t));
   if ((PT && PT.noDec > 0) || PS.some(p => p.noDec > 0)) info.warnings.push("小数点以下の無いタイム（例 1:02）があります。Excelで開いて上書き保存したCSVの可能性があります。元のファイルを使ってください。");
 
   let laps = [], channels = {}, skipped = 0, hz = null;
@@ -710,6 +725,7 @@ function parseText(text){
     const temp = v => { const n = num(v); return (n === null || n <= 0 || n >= 999) ? null : n; };
     const lapAgg = {}; const order = [];
     let cur = cLap >= 0 ? null : (beacons ? 0 : 1), last = null, dupLap = 0, gi = 0, badGps = 0;
+    const lapEv = [], stripEv = [], stripVal = []; let lastStrip = null, lastStripLap = null, lastLapSeen = null;
     const beaconLap = t => { let k = 0; while (k < beacons.length && t >= beacons[k]) k++; return k; };
     data.forEach((r, i) => {
       const t = tVals ? tVals[i] : null;
@@ -722,6 +738,18 @@ function parseText(text){
       const wa = cWater >= 0 ? temp(r[cWater]) : null;
       let la = hasGps ? num(r[cLat]) : null, lo = hasGps ? num(r[cLon]) : null;
       if (la === null || lo === null || la === 0 || lo === 0 || Math.abs(la) > 90 || Math.abs(lo) > 180){ if (la !== null && lo !== null && (Math.abs(la) > 90 || Math.abs(lo) > 180)) badGps++; la = lo = null; }
+      // ラップタイム・区間タイムは、チャンネルの値が無い行（最後の行など）に書かれていても拾う
+      //   onStart：その値がラップ（区間）の最初の行にある＝「終わった前の周（区間）の値」の可能性がある
+      if (PT){ const v = PT.fn(r[cTotal]); if (v !== null && v > 0) lapEv.push({ lap: cur, v, onStart: cur !== lastLapSeen }); }
+      if (PST){
+        const v = PST.fn(r[cStripT]);
+        const sn = cStrip >= 0 ? String(r[cStrip] ?? "").trim() : "";
+        // 区間の始まり：区間番号が変わった行（番号の列が無ければ区間タイムが入った行）
+        const start = cStrip >= 0 ? (sn !== "" && (sn !== lastStrip || cur !== lastStripLap)) : (v !== null && v > 0);
+        if (start){ stripEv.push({ lap: cur }); lastStrip = sn; lastStripLap = cur; }
+        if (v !== null && v > 0){ if (!stripEv.length) stripEv.push({ lap: cur }); stripVal.push({ k: stripEv.length - 1, v, onStart: start }); }
+      }
+      lastLapSeen = cur;
       if (sp === null && rp === null && eg === null && wa === null && t === null){ skipped++; return; }
       if (cur !== last && channels[cur]) dupLap++;
       last = cur;
@@ -730,7 +758,6 @@ function parseText(text){
       b.t.push(tVals ? t : gi * 0.1); gi++;
       b.speed.push(sp === null ? null : sp * speedScale); b.rpm.push(rp); b.egt.push(eg); b.water.push(wa);
       if (hasGps){ b.lat.push(la); b.lon.push(lo); }
-      if (PT){ const v = PT.fn(r[cTotal]); if (v !== null && v > 0) lapAgg[cur].tot.push(v); }
       PS.forEach((p, k) => { const v = p.fn(r[cSec[k]]); if (v !== null && v > 0) lapAgg[cur].sec[k].push(v); });
     });
     if (badGps) info.warnings.push(`緯度・経度の値が範囲外の行が${badGps}行あります（度以外の単位の可能性）。コース図には使っていません。`);
@@ -756,8 +783,35 @@ function parseText(text){
       delete b._first;
     });
 
+    // ラップタイム・区間タイムが、その周（区間）の行に書かれているか、終わった後の次の行に書かれているかを、時間の長さで判定
+    const durOf = no => { const b = channels[no]; return b ? b.t[b.t.length-1] - b.t[0] + mdt : null; };
+    const lapNos = order.slice().sort((a, b) => a - b);
+    let shifted = false;
+    lapEv.forEach(e => { if (lapAgg[e.lap]) lapAgg[e.lap].tot.push(e.v); });
+    if (PT && cLap >= 0 && lapEv.length >= 3){
+      const tol = () => Math.max(0.06, mdt * 3);   // 時刻列の長さとの差（記録間隔の3つ分まで）
+      const okSame = lapEv.filter(e => { const d = durOf(e.lap); return d !== null && Math.abs(d - e.v) < tol(e.v); }).length;
+      const prevLap = e => { if (!e.onStart) return e.lap; const k = lapNos.indexOf(e.lap); return k > 0 ? lapNos[k-1] : null; };
+      const okPrev = lapEv.filter(e => { const no = prevLap(e); const d = no !== null ? durOf(no) : null; return d !== null && Math.abs(d - e.v) < tol(e.v); }).length;
+      if (okPrev > okSame && okPrev >= lapEv.length * 0.6){
+        shifted = true;
+        lapNos.forEach(no => lapAgg[no].tot = []);
+        lapEv.forEach(e => { const no = prevLap(e); if (no !== null && lapAgg[no]) lapAgg[no].tot.push(e.v); });
+        info.lines.push("ラップタイムは、各ラップが終わった次の行に書かれている形式として読みました。");
+      }
+    }
+    // 区間タイムも同じく2通りの並べ方を作り、合計がラップタイムに合う方を使う
+    const groupStrips = shift => {
+      const vals = stripEv.map(() => null);
+      stripVal.forEach(x => { const k = shift && x.onStart ? x.k - 1 : x.k; if (k >= 0 && (vals[k] === null || x.v > vals[k])) vals[k] = x.v; });
+      const g = {}; stripEv.forEach((e, k) => { (g[e.lap] = g[e.lap] || []).push(vals[k]); });
+      Object.values(g).forEach(a => { while (a.length && a[a.length-1] === null) a.pop(); });
+      return g;
+    };
+    const stripCand = PST ? [groupStrips(false), groupStrips(true)] : [];
+
     // ラップタイム
-    let derived = 0; const mismatch = [];
+    let derived = 0; const mismatch = [], secOff = [];
     order.sort((a, b) => a - b).forEach((no, idx) => {
       const b = channels[no];
       const dur = b.t[b.t.length-1] - b.t[0] + mdt;
@@ -769,6 +823,17 @@ function parseText(text){
       else if (src !== "beacon" && Math.abs(total - dur) > Math.max(0.5, total * 0.03)) mismatch.push(no);
       laps.push({ lap: no, total, sectors: agg.sec.map(a => a.length ? Math.max(...a) : null), flag: "", src });
     });
+    if (PST){
+      const sumOk = (l, a) => a && a.length && a.every(v => v !== null) && Math.abs(a.reduce((x, v) => x + v, 0) - l.total) <= 0.05;
+      const score = g => laps.filter(l => sumOk(l, g[l.lap])).length;
+      const pick = score(stripCand[1]) > score(stripCand[0]) ? 1 : 0;
+      if (pick === 1) info.lines.push("区間タイムは、各区間が終わった次の行に書かれている形式として読みました。");
+      laps.forEach(l => { l.sectors = (stripCand[pick][l.lap] || []).slice(); if (l.src !== "derived" && l.sectors.length && !sumOk(l, l.sectors)) secOff.push(l.lap); });
+      const cnt = median(laps.map(l => l.sectors.length));
+      // 区間の数が多いラップ（アウトラップの途中から始まった等）は、そのまま表示する
+      if (secOff.length) info.warnings.push(`区間タイムの合計がラップタイムと合わないラップがあります（Lap ${secOff.slice(0, 8).join(", ")}${secOff.length > 8 ? " ほか" : ""}）。アウト・インラップなら問題ありません。`);
+      if (cnt) info.lines.push(`セクター：1周 ${cnt}区間`);
+    }
     if (beacons){ assigned.push(`ラップ区切り=Beacon Markers（${beacons.length}個）`); info.lines.push("ラップタイムはビーコン通過時刻の差から計算しています。最初と最後の区間はアウト・インラップとして扱います。"); }
     if (cLap < 0 && !beacons) info.warnings.push("ラップの区切りが見つからないため、全体を1ラップとして扱っています。ベスト比較やデルタは正しくありません。");
     if (derived && !beacons) info.warnings.push(`ラップタイムの列が無いラップが${derived}周あり、チャンネルの時刻から計算しました（推定値）。`);
@@ -825,7 +890,7 @@ async function readFiles(files){
       const parsed = parseText(text);
       if (parsed.error){ errors.push(`${f.name}：${parsed.error}`); continue; }
       addParsed({ name: f.name.replace(/\.(csv|txt|tsv)$/i, ""), session: ses, file: f.name, raw: text, enc,
-        logger: lg === "auto" ? guessLogger(text) : lg, parsed });
+        logger: lg === "auto" ? (guessLogger(text) || (/alfano/i.test(f.name) ? "Alfano" : /aim|mychron/i.test(f.name) ? "Aim" : /unipro|unigo/i.test(f.name) ? "Unipro" : "")) : lg, parsed });
     } catch (e){ errors.push(`${f.name}：読み込みに失敗しました（${e && e.message || e}）`); }
   }
   if (errors.length) alert("読み込めなかったファイルがあります\n\n" + errors.join("\n"));
