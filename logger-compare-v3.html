@@ -726,6 +726,7 @@ function parseText(text){
     const lapAgg = {}; const order = [];
     let cur = cLap >= 0 ? null : (beacons ? 0 : 1), last = null, dupLap = 0, gi = 0, badGps = 0;
     const lapEv = [], stripEv = [], stripVal = []; let lastStrip = null, lastStripLap = null, lastLapSeen = null;
+    const stripSparse = cStrip >= 0 && data.filter(r => String(r[cStrip] ?? "").trim() !== "").length < data.length * 0.2;
     const beaconLap = t => { let k = 0; while (k < beacons.length && t >= beacons[k]) k++; return k; };
     data.forEach((r, i) => {
       const t = tVals ? tVals[i] : null;
@@ -745,7 +746,8 @@ function parseText(text){
         const v = PST.fn(r[cStripT]);
         const sn = cStrip >= 0 ? String(r[cStrip] ?? "").trim() : "";
         // 区間の始まり：区間番号が変わった行（番号の列が無ければ区間タイムが入った行）
-        const start = cStrip >= 0 ? (sn !== "" && (sn !== lastStrip || cur !== lastStripLap)) : (v !== null && v > 0);
+        //   番号が区間の最初の行にだけ入る形式（Alfanoは 1・1・2 のように番号が重なることがある）では、番号の入った行ごとに新しい区間
+        const start = cStrip >= 0 ? (sn !== "" && (stripSparse || sn !== lastStrip || cur !== lastStripLap)) : (v !== null && v > 0);
         if (start){ stripEv.push({ lap: cur }); lastStrip = sn; lastStripLap = cur; }
         if (v !== null && v > 0){ if (!stripEv.length) stripEv.push({ lap: cur }); stripVal.push({ k: stripEv.length - 1, v, onStart: start }); }
       }
