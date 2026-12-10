@@ -288,7 +288,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：19</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：20</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -636,9 +636,22 @@ async function checkInbox(){
     const j = await res.json().catch(() => null);
     if (!j || j.app !== "setup-note-inbox" || !Array.isArray(j.items)) return;
     const applied = new Set((await kvGet("inboxApplied").catch(() => null)) || []);
-    const todo = j.items.filter(it => it && it.id && !applied.has(it.id) && it.date && it.circuit && it.driver);
-    if (!todo.length) return;
-    let add = 0, fill = 0, undoSaved = false;
+    let add = 0, fill = 0, del = 0, undoSaved = false;
+    // 取り消し：remove に書かれた id の記録を、1回だけ削除扱いにする（あとで同じ id を作り直しても消さない）
+    const removed = new Set((await kvGet("inboxRemoved").catch(() => null)) || []);
+    const rmIds = (Array.isArray(j.remove) ? j.remove : []).filter(id => id && !removed.has(id));
+    for (const id of rmIds){
+      const r = records.find(x => x.id === id);
+      if (r && editing && editing.rec.id === id) continue;
+      if (r && !r.deleted){
+        if (!undoSaved){ await saveUndo("リザルトの取り消し"); undoSaved = true; }
+        r.deleted = true; r.updatedAt = Date.now(); await saveRecord(r); del++;
+      }
+      removed.add(id);
+    }
+    if (rmIds.length) await kvSet("inboxRemoved", [...removed]);
+    const todo = j.items.filter(it => it && it.id && !applied.has(it.id) && !removed.has(it.id) && it.date && it.circuit && it.driver);
+    if (!todo.length){ if (del){ renderAll(); toast(`リザルトの記録を${del}件消しました`); } return; }
     for (const it of todo){
       const circuit = circName(it.circuit);
       const keys = [it.driver, it.alias, it.fullName].map(norm).filter(Boolean);
@@ -667,6 +680,7 @@ async function checkInbox(){
     }
     await kvSet("inboxApplied", [...applied]); await saveSettings();
     if (add || fill){ renderAll(); toast(`届いた記録を記入しました（書き足し ${fill}件・新規 ${add}件）`); fillMissingWeather(); }
+    else if (del){ renderAll(); toast(`リザルトの記録を${del}件消しました`); }
   } catch (e){} finally { inboxBusy = false; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkInbox(); });

@@ -1,6 +1,6 @@
 // 圏外でも起動できるように、ツール一式をiPhone/PCの中に保存しておく
 // ツールを更新したら VERSION の数字を1つ上げてください（古い保存分が入れ替わります）
-const VERSION = 26;
+const VERSION = 27;
 const CACHE = "kart-tools-v" + VERSION;
 const FILES = [
   "./", "./index.html", "./setup-note.html", "./logger-compare-v3.html",
