@@ -163,6 +163,16 @@
   #phView img.zoom{ max-width:none; max-height:none; width:200%; }
   #phView .bar{ position:absolute; left:0; right:0; top:0; display:flex; justify-content:space-between; align-items:center; padding:calc(10px + env(safe-area-inset-top)) 14px 10px; color:#fff; font-size:14px; background:linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0)); }
   #phView .bar button{ background:rgba(255,255,255,.18); color:#fff; }
+  #ocrView{ position:fixed; inset:0; z-index:55; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; }
+  #ocrView[hidden]{ display:none; }
+  #ocrView .sheet{ background:var(--bg, #f5f5f7); width:100%; max-width:760px; max-height:88vh; overflow:auto; border-radius:16px 16px 0 0; padding:14px 14px calc(16px + env(safe-area-inset-bottom)); }
+  #ocrView .hd{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:16px; }
+  .ocrrow{ display:block; width:100%; text-align:left; background:#fff; color:var(--txt); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; margin-top:6px; font-size:14px; font-weight:400; }
+  .ocrrow.on{ border-color:var(--accent); background:var(--accent-bg); }
+  .ocrrow b{ font-size:15px; font-variant-numeric:tabular-nums; }
+  .ocrrow .raw{ display:block; font-size:11.5px; color:var(--sub2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ocrbar{ height:8px; background:var(--card2); border-radius:4px; overflow:hidden; margin:10px 0; }
+  .ocrbar i{ display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
   #toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:rgba(29,29,31,.92); color:#fff; padding:10px 18px; border-radius:980px;
     font-size:14px; z-index:50; opacity:0; transition:opacity .2s; pointer-events:none; }
   #toast.show{ opacity:1; }
@@ -175,6 +185,11 @@
 </head>
 <body class="loading">
 <div id="phView" hidden><div class="bar"><span id="phInfo"></span><span><button class="mini" id="phPrev">◀</button> <button class="mini" id="phNext">▶</button> <button class="mini" id="phClose">閉じる</button></span></div><div class="box" id="phBox"><img id="phImg" alt=""></div></div>
+<div id="ocrView" hidden><div class="sheet">
+  <div class="hd"><b>リザルトの読み取り</b><button class="plain mini" id="ocrClose" type="button">やめる</button></div>
+  <div id="ocrBody"></div>
+  <div class="row" style="margin-top:12px"><button id="ocrApply" type="button" disabled style="flex:1">この行の結果を入れる</button></div>
+</div></div>
 <div class="app">
   <header class="top"><h1>セット記録</h1><div id="saveState">読み込み中…</div></header>
   <nav class="tabs"><div class="seg">
@@ -274,7 +289,9 @@
       <label class="btn secondary">＋ 写真を追加<input type="file" id="phFile" accept="image/*" multiple hidden></label>
 
       <details class="sec" id="secResult"><summary><span class="st">結果（ベスト・順位）</span><span class="sv" id="sumResult"></span></summary>
+        <label class="btn secondary" style="width:100%; margin:4px 0 10px">リザルトのスクショから読み取る<input type="file" id="ocrFile" accept="image/*" hidden></label>
         <div class="grid">
+          <label class="f">ゼッケン<input type="text" inputmode="numeric" data-f="zekken" placeholder="例 98"></label>
           <label class="f">ベストラップ<input type="text" inputmode="decimal" data-f="best" placeholder="例 47.505"></label>
           <label class="f">トップのベスト<input type="text" inputmode="decimal" data-f="topBest" placeholder="例 46.902"></label>
           <label class="f">順位<input type="text" inputmode="numeric" data-f="pos" placeholder="例 3"></label>
@@ -304,7 +321,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：21</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：22</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -399,7 +416,7 @@ function blankRecord(){
     gearF: null, gearR: null, tireHeats: null, jet: "", engine: "", frame: "",
     airTemp: null, humidity: null, pressure: null, trackTemp: null, weather: "", surface: "", wxSource: "",
     clip: "", carbLo: "", carbHi: "",
-    best: "", topBest: "", pos: null, entrants: null, memo: "", photos: [] };
+    best: "", topBest: "", pos: null, entrants: null, zekken: "", memo: "", photos: [] };
   PFIELDS.forEach(f => r[f] = null);
   return r;
 }
@@ -538,6 +555,91 @@ $("phGrid").addEventListener("click", e => {
   const del = e.target.closest("[data-phdel]");
   if (del){ if (!confirm("この写真を記録から外しますか？")) return; editing.rec.photos.splice(Number(del.dataset.phdel), 1); editing.touched.add("photos"); renderEditPhotos(); saveDraft(); return; }
   const im = e.target.closest("img[data-ph]"); if (im) openPhotos(editing.rec.photos.slice(), Number(im.dataset.i));
+});
+/* ---------- リザルトのスクショ読み取り（文字認識は ./ocr/ の部品を初回だけ取ってきて端末に保存） ---------- */
+let ocrWorkerP = null, ocrRows = [], ocrPick = -1, ocrProg = null;
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load")); document.head.appendChild(s); }); }
+async function ocrWorker(){
+  if (!ocrWorkerP) ocrWorkerP = (async () => {
+    if (!window.Tesseract) await loadScript("./ocr/tesseract.min.js");
+    const base = new URL("./ocr/", location.href).href;
+    const w = await Tesseract.createWorker("eng", 1, { workerPath: base + "worker.min.js", corePath: base, langPath: base.replace(/\/$/, ""), workerBlobURL: false, gzip: true,
+      logger: m => { if (ocrProg && typeof m.progress === "number") ocrProg(m.status, m.progress); } });
+    await w.setParameters({ preserve_interword_spaces: "1" });
+    return w;
+  })().catch(e => { ocrWorkerP = null; throw e; });
+  return ocrWorkerP;
+}
+// 読み取った文字からドライバーの行を拾う
+function parseResult(text){
+  const lines = text.split(/\n/).map(x => x.trim()).filter(Boolean);
+  const race = /total\s*time/i.test(text);
+  const rows = [];
+  for (const ln of lines){
+    if (/penalty|catalog|fastest|results\s*no|best\s*time|^pos\b/i.test(ln)) continue;
+    const s = ln.replace(/^[^\w※%]*/, "").replace(/^(?:[※x%*]\s?\d)\s+/i, "");
+    const lead = s.match(/^(\d{1,3})(?:\s+[^\w\s]?\s*(\d{1,3}))?/); if (!lead) continue;
+    const times = [...s.matchAll(/(?:^|[^\d:.,])(?:(\d{1,2}):)?(\d{1,3})[.,](\d{3})(?![\d])/g)].map(m => ({ min: m[1], sec: Number(m[2] + "." + m[3]), txt: (m[1] ? m[1] + ":" : "") + m[2] + "." + m[3] }));
+    const laps = times.filter(t => !t.min && t.sec >= 15 && t.sec < 200);
+    const status = /(失格|DNF|DNS|DSQ|DQ|リタイア|棄権|\bEX\b|retire)/i.test(s);
+    if (!laps.length && !status) continue;
+    let pos = null, no = null;
+    if (lead[2] != null){ pos = Number(lead[1]); no = lead[2]; }
+    else if (laps.length){ pos = Number(lead[1]); }
+    else no = lead[1];
+    const best = laps.length ? (race ? laps[laps.length - 1] : laps[0]) : null;
+    rows.push({ pos, no, best: best ? best.txt : "", bestSec: best ? best.sec : null, raw: s.replace(/\s{2,}/g, " ") });
+  }
+  const bs = rows.filter(r => r.bestSec != null).map(r => r.bestSec);
+  const top = bs.length ? Math.min(...bs) : null;
+  return { rows, top: top != null ? top.toFixed(3) : "", entrants: rows.length };
+}
+function renderOcr(res){
+  const z = editing && editing.rec.zekken ? String(editing.rec.zekken).trim() : "";
+  if (!res.rows.length){
+    $("ocrBody").innerHTML = `<p class="empty">表の行を読み取れませんでした。リザルトの表が画面いっぱいに大きく写るようにスクショを撮って、もう一度試してください。</p>`;
+    $("ocrApply").disabled = true; return;
+  }
+  ocrRows = res.rows; ocrPick = z ? ocrRows.findIndex(r => r.no === z) : -1;
+  let guess = false;
+  if (z && ocrPick < 0){   // 読み違い（98→08 など）に備えて、1文字だけ違う番号が1つだけあればそれを候補にする
+    const near = ocrRows.map((r, i) => [r, i]).filter(([r]) => r.no && r.no.length === z.length && [...r.no].filter((ch, k) => ch !== z[k]).length === 1);
+    if (near.length === 1){ ocrPick = near[0][1]; guess = true; }
+  }
+  $("ocrBody").innerHTML = `<div class="sub small">トップのベスト <b>${esc(res.top || "-")}</b>・出走 <b>${res.entrants}</b>台（読み取った行の数）</div>
+    <p class="sub small" style="margin:6px 0 0">${guess ? `ゼッケン${esc(z)}は見つかりませんでしたが、たぶんこの行です（No.${esc(ocrRows[ocrPick].no)}と読めました）。違う場合は正しい行をタップしてください。` : ocrPick >= 0 ? `ゼッケン${esc(z)}の行に印を付けました。違う場合は正しい行をタップしてください。` : z ? `ゼッケン${esc(z)}の行が見つかりませんでした。この選手の行をタップしてください。` : "この選手の行をタップしてください。"}</p>` +
+    ocrRows.map((r, i) => `<button type="button" class="ocrrow ${i === ocrPick ? "on" : ""}" data-i="${i}"><b>${r.pos != null ? r.pos + "位" : "順位なし"}</b>　No.<b>${esc(r.no || "?")}</b>　ベスト <b>${esc(r.best || "-")}</b><span class="raw">${esc(r.raw)}</span></button>`).join("");
+  $("ocrApply").disabled = ocrPick < 0;
+  $("ocrBody").dataset.top = res.top; $("ocrBody").dataset.ent = res.entrants;
+}
+$("ocrBody").addEventListener("click", e => {
+  const b = e.target.closest(".ocrrow"); if (!b) return;
+  ocrPick = Number(b.dataset.i); $("ocrBody").querySelectorAll(".ocrrow").forEach((x, i) => x.classList.toggle("on", i === ocrPick)); $("ocrApply").disabled = false;
+});
+$("ocrClose").addEventListener("click", () => { $("ocrView").hidden = true; ocrProg = null; });
+$("ocrApply").addEventListener("click", () => {
+  const row = ocrRows[ocrPick]; if (!row || !editing) return;
+  const r = editing.rec, set = (f, v) => { if (v === null || v === undefined || v === "") return; r[f] = v; editing.touched.add(f); delete editing.notes[f]; writeField(f); };
+  set("best", row.best); set("topBest", $("ocrBody").dataset.top); set("pos", row.pos);
+  set("entrants", Number($("ocrBody").dataset.ent) || null);
+  if (row.no && /^\d+$/.test(row.no)) set("zekken", row.no);
+  $("ocrView").hidden = true; refreshDerived(); saveDraft(); toast("リザルトを入れました。数字が合っているか確かめてください");
+});
+$("ocrFile").addEventListener("change", async ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f || !editing) return;
+  $("ocrApply").disabled = true; $("ocrView").hidden = false;
+  $("ocrBody").innerHTML = `<p class="sub" id="ocrMsg" style="margin:4px 0">準備中…（初回は読み取りの部品を取ってくるので、電波のある所で1分ほどかかります）</p><div class="ocrbar"><i id="ocrBar"></i></div>`;
+  ocrProg = (st, p) => { const m = $("ocrMsg"), b = $("ocrBar"); if (!m || !b) return; m.textContent = /recogniz/.test(st) ? "読み取り中…" : "準備中…（初回は電波のある所で1分ほどかかります）"; b.style.width = Math.round(p * 100) + "%"; };
+  // 写真として記録にも付けておく
+  shrinkPhoto(f).then(async p => { await photoPut(p); if (editing){ editing.rec.photos = (editing.rec.photos || []).concat(p.id); editing.touched.add("photos"); renderEditPhotos(); saveDraft(); } }).catch(() => {});
+  try {
+    const w = await ocrWorker();
+    const { data } = await w.recognize(f);
+    if ($("ocrView").hidden) return;
+    renderOcr(parseResult(data.text || ""));
+  } catch (e){
+    $("ocrBody").innerHTML = `<p class="empty">読み取りの部品を用意できませんでした。初回は電波のある所で試してください。</p>`;
+  } finally { ocrProg = null; }
 });
 function setSaveState(t, err = false){ const e = $("saveState"); e.textContent = t; e.classList.toggle("err", err); }
 async function saveRecord(r){
@@ -871,7 +973,7 @@ function updateSummaries(){
     + (miss.length ? `　<span class="warn">${esc(miss.join("・"))}を選んでください</span>` : "");
   const wx = j([r.weather, r.airTemp != null ? fmtNum(r.airTemp) + "℃" : "", r.humidity != null ? "湿度" + fmtNum(r.humidity) + "%" : "", r.trackTemp != null ? "路面" + fmtNum(r.trackTemp) + "℃" : ""]);
   $("sumWx").innerHTML = wx ? esc(wx) : `<span class="warn">${esc($("wxStatus").textContent.includes("取得中") ? "取得中…" : "未取得（開くと再取得できます）")}</span>`;
-  $("sumResult").textContent = j([r.best ? "ベスト " + r.best : "", r.pos != null ? fmtNum(r.pos) + "位" + (r.entrants != null ? "/" + fmtNum(r.entrants) + "台" : "") : ""]) || "あとで入力";
+  $("sumResult").textContent = j([r.zekken ? "No." + r.zekken : "", r.best ? "ベスト " + r.best : "", r.pos != null ? fmtNum(r.pos) + "位" + (r.entrants != null ? "/" + fmtNum(r.entrants) + "台" : "") : ""]) || "あとで入力";
   $("sumCar").textContent = j([r.tireHeats != null ? fmtNum(r.tireHeats) + "ヒート目" : "", r.engine, r.frame]) || "未入力";
 }
 function writeAll(){ document.querySelectorAll("#view-edit [data-f]").forEach(el => writeField(el.dataset.f)); HM_F.forEach(writeHM); buildChips(); buildDriverChips(); updateCarb(); refreshDerived(); }
@@ -897,6 +999,8 @@ function applyDriver(){
   if (!last) return;
   setAuto("className", last.className, "クラス：このドライバーの前回");
   setAuto("engine", last.engine); setAuto("frame", last.frame);
+  const lz = sorted(alive()).find(x => x.driverId === r.driverId && x.id !== r.id && x.zekken);
+  if (lz && !r.zekken) setAuto("zekken", lz.zekken, "ゼッケン：このドライバーの前回");
 }
 function applyClass(){
   const r = editing.rec; if (!r.className) return;

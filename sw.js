@@ -1,6 +1,6 @@
 // 圏外でも起動できるように、ツール一式をiPhone/PCの中に保存しておく
 // ツールを更新したら VERSION の数字を1つ上げてください（古い保存分が入れ替わります）
-const VERSION = 28;
+const VERSION = 29;
 const CACHE = "kart-tools-v" + VERSION;
 const FILES = [
   "./", "./index.html", "./setup-note.html", "./logger-compare-v3.html",
@@ -21,6 +21,15 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;   // 天気など外部の通信はそのまま
   if (url.pathname.endsWith("/inbox.json")) return;    // リザルトの受け取り口は保存せず毎回取りに行く
+  // 文字読み取りの部品（大きいので版が変わっても残し、一度取ったら取り直さない）
+  if (url.pathname.includes("/ocr/")){
+    e.respondWith((async () => {
+      const c = await caches.open("ocr-parts-v1"), key = url.origin + url.pathname;
+      const hit = await c.match(key); if (hit) return hit;
+      const r = await fetch(req); if (r && r.ok) c.put(key, r.clone()); return r;
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const key = url.origin + url.pathname;
