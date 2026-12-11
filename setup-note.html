@@ -219,7 +219,10 @@
           <label class="f wide">キーワード<input type="search" id="fText" placeholder="フレーム・エンジン・メモなど"></label>
         </div>
       </details>
-      <button id="btnSearch" type="button" style="width:100%; margin-top:12px; padding:12px; font-size:16px">検索</button>
+      <div class="row" style="margin-top:12px; flex-wrap:nowrap">
+        <button id="btnSearch" type="button" style="flex:1; padding:12px; font-size:16px">検索</button>
+        <button id="btnReset" type="button" class="secondary" style="padding:12px 18px; font-size:16px">リセット</button>
+      </div>
     </div>
     <div id="lookSummary"></div>
     <div id="lookList"></div>
@@ -340,7 +343,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：26</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：27</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1492,6 +1495,13 @@ function doSearch(){
 }
 let textTimer = null;
 $("btnSearch").addEventListener("click", () => doSearch());
+$("btnReset").addEventListener("click", () => {
+  clearTimeout(textTimer);
+  settings.filters = {}; saveSettings();
+  searched = null; lookLimit = 30; openIds.clear();
+  renderLook();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 $("fText").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("fText").blur(); doSearch(); } });
 $("fText").addEventListener("input", () => { clearTimeout(textTimer); textTimer = setTimeout(() => { settings.filters.text = $("fText").value; saveSettings(); renderLook(); }, 250); });
 $("btnHere").addEventListener("click", async () => {
