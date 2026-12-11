@@ -345,7 +345,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：33</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：34</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1408,6 +1408,7 @@ function gapText(r){
   return g <= 0.0005 ? `（セッション最速）` : `（トップ ${esc(r.topBest)}、+${g.toFixed(3)}）`;
 }
 const openIds = new Set();
+const gearUpIds = new Set();   // 「ドライブ1枚上の場合」を出している記録
 // 検索結果を日付ごとにまとめて表示する
 const openDays = new Set();
 let lookDays = new Map(), latestId = null;
@@ -1441,7 +1442,7 @@ function recCard(r, highlight = false){
     <div class="meta">${esc([r.circuit, driverName(r.driverId) || r.driver, r.className, r.tire + (r.tireHeats != null ? `（${r.tireHeats}ヒート目）` : "")].filter(x => x && x.trim()).join("　／　"))}</div>
     ${pressTable(r)}
     <div class="kvs">
-      <div>ギア <b>${r.gearF != null && r.gearR != null ? `${r.gearF}×${r.gearR}` : "-"}</b>${ra !== null ? `（${ra.toFixed(3)}）` : ""}</div>
+      <div>ギア <b>${r.gearF != null && r.gearR != null ? `${r.gearF}×${r.gearR}` : "-"}</b>${ra !== null ? `（${ra.toFixed(3)}）` : ""}${r.gearF > 0 && r.gearR > 0 ? ` <button class="plain mini" data-act="gearup">ドライブ1枚上の場合${gearUpIds.has(r.id) ? " ▲" : " ▼"}</button>` : ""}${gearUpIds.has(r.id) && r.gearF > 0 && r.gearR > 0 ? `<div class="sub small" style="margin-top:2px">ドライブ ${r.gearF + 1} にした場合：<b>${r.gearF + 1}×${fmtNum(Math.round(r.gearR * (r.gearF + 1) / r.gearF * 10) / 10)}</b>（同じギア比 ${ratioOf(r.gearF, r.gearR).toFixed(3)}）</div>` : ""}</div>
       ${r.jet || r.clip ? `<div>ジェット <b>${esc(r.jet || "-")}</b>${r.clip ? `・クリップ <b>${esc(r.clip)}</b>段目` : ""}</div>` : ""}
       ${r.carbLo || r.carbHi ? `<div>キャブ Lo <b>${esc(fmtHM(parseHM(r.carbLo)) || r.carbLo || "-")}</b>・Hi <b>${esc(fmtHM(parseHM(r.carbHi)) || r.carbHi || "-")}</b></div>` : ""}
       ${r.best ? `<div>ベスト <b>${esc(r.best)}</b>${gapText(r)}</div>` : ""}
@@ -1542,6 +1543,10 @@ $("lookList").addEventListener("click", e => {
   const r = records.find(x => x.id === b.closest(".rec").dataset.id); if (!r) return;
   if (b.dataset.act === "open" || b.dataset.act === "close"){
     if (b.dataset.act === "open") openIds.add(r.id); else openIds.delete(r.id);
+    b.closest(".rec").outerHTML = recCard(r, r.id === latestId); return;
+  }
+  if (b.dataset.act === "gearup"){
+    if (gearUpIds.has(r.id)) gearUpIds.delete(r.id); else gearUpIds.add(r.id);
     b.closest(".rec").outerHTML = recCard(r, r.id === latestId); return;
   }
   if (b.dataset.act === "edit") openEditor(r);
