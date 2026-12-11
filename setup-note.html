@@ -1413,6 +1413,7 @@ const openDays = new Set();
 let lookDays = new Map(), latestId = null;
 function dayCard(day){
   const recs = lookDays.get(day) || []; if (!recs.length) return "";
+  if (recs.length === 1) return recCard(recs[0], recs[0].id === latestId);   // 1件だけの日は、まとめずにそのまま出す
   const open = openDays.has(day);
   const uniq = a => [...new Set(a.filter(x => x && String(x).trim()))];
   const meta = [uniq(recs.map(r => r.circuit)).join("・"), uniq(recs.map(r => driverName(r.driverId) || r.driver)).join("・"), uniq(recs.map(r => r.className)).join("・")].filter(Boolean).join("　／　");
