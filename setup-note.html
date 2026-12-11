@@ -343,14 +343,14 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：28</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：30</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
       <div class="row"><input type="text" id="cName" placeholder="名前" style="flex:1 1 130px"><input type="text" id="cLatLon" placeholder="緯度, 経度" style="flex:2 1 180px"><button id="btnCAdd" class="secondary">追加・更新</button></div>
       <ul class="list" id="listCircuits"></ul></div>
     <div class="card"><h2>ドライバー</h2><p class="sub small" style="margin:0 0 8px">名前は漢字のフルネームで入れてください（リザルトを探すときに使います）。別名（ローマ字など）は、ロガーのデータと突き合わせるときに使います。</p>
-      <div class="row"><input type="text" id="dName" placeholder="名前（例 米森亮祐）" style="flex:1 1 140px"><input type="text" id="dAlias" placeholder="別名（例 SORA）" style="flex:1 1 140px"><button id="btnDAdd" class="secondary">追加</button></div>
+      <div class="row"><input type="text" id="dName" placeholder="名前（例 米森亮祐）" style="flex:1 1 140px"><button id="btnDAdd" class="secondary">追加</button></div>
       <ul class="list" id="listDrivers"></ul></div>
     <div class="card"><h2>クラス</h2>
       <div class="row"><input type="text" id="clName" placeholder="クラス名" style="flex:1"><button id="btnClAdd" class="secondary">追加</button></div>
@@ -421,7 +421,7 @@ const DEFAULTS = {
     { name:"APG", lat:35.285, lon:138.925 }, { name:"SUGO", lat:38.148, lon:140.773 },
     { name:"瑞浪", lat:35.41525, lon:137.28556 },
     { name:"新東京", lat:35.4558504, lon:140.0916085 }, { name:"中山カートウェイ", lat:34.7835560, lon:134.1778734 },
-    { name:"神戸", lat:34.7082353, lon:135.0926794 }, { name:"新潟", lat:null, lon:null },
+    { name:"神戸", lat:34.7082353, lon:135.0926794 }, { name:"新潟", lat:38.0889330, lon:139.3707994 },
   ],
   classes: ["OK", "OK-J", "OK-N", "FS-125", "X30 Senior", "X30 Junior", "Senior MAX", "MAX Masters", "Junior MAX", "Mini MAX", "Micro MAX", "YAMAHA SS", "YAMAHA スーパーSS", "KZ2"],
   tires: ["MOJO D5", "MOJO D2", "MOJO W5（レイン）", "MOJO C2", "MOJO CW（レイン）", "DUNLOP SL6", "DUNLOP SL22", "DUNLOP SLFD", "DUNLOP W2（レイン）", "VEGA XH4", "VEGA W6（レイン）", "Vega", "SHINKO SHO", "SHINKO SHM", "MAXXIS SPORT", "LeCont", "Komet"],
@@ -742,8 +742,7 @@ function addToList(kind){
   if (kind === "drivers"){
     const name = (prompt("ドライバーの名前（漢字のフルネーム）") || "").trim(); if (!name) return null;
     const ex = settings.drivers.find(d => [d.name, d.alias, d.fullName].some(k => k && norm(k) === norm(name))); if (ex) return ex.id;
-    const alias = (prompt("別名（ローマ字など。ロガーとの突き合わせ用。空欄でも可）", "") || "").trim();
-    const d = { id: uuid(), name, fullName: name, alias, updatedAt: Date.now() }; settings.drivers.push(d); saveSettings(); return d.id;
+    const d = { id: uuid(), name, fullName: name, alias: "", updatedAt: Date.now() }; settings.drivers.push(d); saveSettings(); return d.id;
   }
   if (kind === "tires"){
     const maker = $("tMaker") && $("tMaker").dataset.cur;
@@ -1642,7 +1641,7 @@ $("btnClear").addEventListener("click", async () => {
    ========================================================= */
 function renderLists(){
   $("listCircuits").innerHTML = settings.circuits.map((c, i) => `<li><span>${esc(c.name)}</span><span class="c">${c.lat != null ? `${(+c.lat).toFixed(4)}, ${(+c.lon).toFixed(4)}` : "位置未登録"}</span><span class="spacer"></span><button class="danger mini" data-del="circuits" data-i="${i}">削除</button></li>`).join("");
-  $("listDrivers").innerHTML = settings.drivers.map((d, i) => `<li><span>${esc(d.name)}</span><span class="c">${esc([d.fullName && norm(d.fullName) !== norm(d.name) ? d.fullName : "", d.alias].filter(Boolean).join("・"))}</span><span class="spacer"></span><button class="plain mini" data-full="${i}">名前</button><button class="plain mini" data-alias="${i}">別名</button><button class="danger mini" data-del="drivers" data-i="${i}">削除</button></li>`).join("") || `<li class="sub">まだ登録がありません（記録の入力画面からも追加できます）</li>`;
+  $("listDrivers").innerHTML = settings.drivers.map((d, i) => `<li><span>${esc(d.name)}</span><span class="c">${esc(d.fullName && norm(d.fullName) !== norm(d.name) ? d.fullName : "")}</span><span class="spacer"></span><button class="plain mini" data-full="${i}">名前</button><button class="danger mini" data-del="drivers" data-i="${i}">削除</button></li>`).join("") || `<li class="sub">まだ登録がありません（記録の入力画面からも追加できます）</li>`;
   $("listClasses").innerHTML = settings.classes.map((v, i) => `<li><span>${esc(v)}</span><span class="spacer"></span><button class="danger mini" data-del="classes" data-i="${i}">削除</button></li>`).join("");
   const mk = tireMakers(settings.tires);
   $("listTires").innerHTML = settings.tires.map((v, i) => [v, i]).sort((a, b) => mk.indexOf(tireMaker(a[0])) - mk.indexOf(tireMaker(b[0])) || a[1] - b[1]).map(([v, i]) => `<li><span>${esc(v)}</span><span class="spacer"></span><button class="danger mini" data-del="tires" data-i="${i}">削除</button></li>`).join("");
@@ -1657,8 +1656,6 @@ $("view-settings").addEventListener("click", e => {
   }
   const fu = e.target.closest("[data-full]");
   if (fu){ const d = settings.drivers[Number(fu.dataset.full)]; const v = prompt(`「${d.name}」の名前（漢字のフルネーム）`, d.fullName || d.name || ""); if (v !== null && v.trim()){ d.name = v.trim(); d.fullName = v.trim(); d.updatedAt = Date.now(); saveSettings(); renderLists(); renderLook(); } return; }
-  const al = e.target.closest("[data-alias]");
-  if (al){ const d = settings.drivers[Number(al.dataset.alias)]; const v = prompt(`「${d.name}」の別名（ローマ字など）`, d.alias || ""); if (v !== null){ d.alias = v.trim(); d.updatedAt = Date.now(); saveSettings(); renderLists(); } }
 });
 $("btnCAdd").addEventListener("click", () => {
   const name = $("cName").value.trim(), n = ($("cLatLon").value.match(/-?\d+(\.\d+)?/g) || []).map(Number);
@@ -1671,7 +1668,7 @@ $("btnCAdd").addEventListener("click", () => {
 $("btnDAdd").addEventListener("click", () => {
   const name = $("dName").value.trim(); if (!name){ toast("名前を入れてください"); return; }
   if (settings.drivers.some(d => norm(d.name) === norm(name))){ toast("同じ名前が登録済みです"); return; }
-  settings.drivers.push({ id: uuid(), name, fullName: name, alias: $("dAlias").value.trim(), updatedAt: Date.now() }); $("dName").value = ""; $("dAlias").value = ""; saveSettings(); renderLists();
+  settings.drivers.push({ id: uuid(), name, fullName: name, alias: "", updatedAt: Date.now() }); $("dName").value = ""; saveSettings(); renderLists();
 });
 function addSimple(inputId, kind){
   const v = $(inputId).value.trim(); if (!v) return;
