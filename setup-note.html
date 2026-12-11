@@ -340,7 +340,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：25</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：26</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1435,7 +1435,8 @@ function recCard(r, highlight = false){
       ${noHot ? `<button class="mini" data-act="hot">ホット圧を入れる</button>` : ""}
       <button class="secondary mini" data-act="copy">これをもとに新規</button>
       <button class="plain mini" data-act="edit">編集</button>
-      <button class="plain mini" data-act="close">閉じる ▲</button>
+      <span class="spacer"></span>
+      <button class="secondary mini" data-act="close">閉じる ▲</button>
     </div></div>`;
 }
 let lookLimit = 30;
