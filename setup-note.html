@@ -146,6 +146,8 @@
   .rec .line2{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px; }
   .rec .bt{ font-size:14px; font-variant-numeric:tabular-nums; margin-top:2px; }
   .rec .tgl{ flex:none; }
+  .daygrp .dayrecs{ margin-top:6px; }
+  .daygrp .dayrecs .card{ background:var(--card2); box-shadow:none; border:1px solid var(--line); }
   #lookSummary{ scroll-margin-top:80px; }
   .sumdet summary{ cursor:pointer; font-size:14px; color:var(--sub); }
   .list li{ display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
@@ -343,7 +345,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：32</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：33</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1406,6 +1408,20 @@ function gapText(r){
   return g <= 0.0005 ? `（セッション最速）` : `（トップ ${esc(r.topBest)}、+${g.toFixed(3)}）`;
 }
 const openIds = new Set();
+// 検索結果を日付ごとにまとめて表示する
+const openDays = new Set();
+let lookDays = new Map(), latestId = null;
+function dayCard(day){
+  const recs = lookDays.get(day) || []; if (!recs.length) return "";
+  if (recs.length === 1) return recCard(recs[0], recs[0].id === latestId);   // 1件だけの日は、まとめずにそのまま出す
+  const open = openDays.has(day);
+  const uniq = a => [...new Set(a.filter(x => x && String(x).trim()))];
+  const meta = [uniq(recs.map(r => r.circuit)).join("・"), uniq(recs.map(r => driverName(r.driverId) || r.driver)).join("・"), uniq(recs.map(r => r.className)).join("・")].filter(Boolean).join("　／　");
+  return `<div class="card daygrp" data-day="${esc(day)}">
+    <div class="rh"><b>${esc(fmtDate(recs[0]))}</b><span class="sub">${recs.length}件</span></div>
+    <div class="line2"><span class="meta" style="margin:0">${esc(meta)}</span><button class="secondary mini tgl" data-dayact="${open ? "close" : "open"}">${open ? "閉じる ▲" : "開く ▼"}</button></div>
+    ${open ? `<div class="dayrecs">${recs.map(r => recCard(r, r.id === latestId)).join("")}</div>` : ""}</div>`;
+}
 function recCard(r, highlight = false){
   const who = [driverName(r.driverId) || r.driver, r.className].filter(x => x && String(x).trim()).join("・");
   const res = [r.best ? `ベスト ${esc(r.best)}` : "", r.pos != null ? `${fmtNum(r.pos)}位${r.entrants != null ? "／" + fmtNum(r.entrants) + "台" : ""}` : ""].filter(Boolean).join("　");
@@ -1477,8 +1493,12 @@ function renderLook(){
     ${rises.some(x => x.avg !== null) ? `<div class="sub small" style="margin:12px 0 6px">コールド→ホットの平均上昇（kPa）</div><div class="gstat">${rises.map(x => `<span>${x.n} <b>${x.avg !== null ? (x.avg >= 0 ? "+" : "") + x.avg.toFixed(1) : "-"}</b>${x.cnt ? `（${x.cnt}件）` : ""}</span>`).join("")}</div>` : ""}
     ${hasSum ? `</div></details>` : ""}
   </div>`;
-  $("lookList").innerHTML = list.slice(0, lookLimit).map((r, i) => recCard(r, i === 0)).join("") +
-    (list.length > lookLimit ? `<div class="row" style="justify-content:center; margin-top:12px"><button class="secondary" id="btnMore">さらに表示（残り${list.length - lookLimit}件）</button></div>` : "");
+  const days = []; lookDays = new Map();
+  list.forEach(r => { const k = r.date || ""; if (!lookDays.has(k)){ lookDays.set(k, []); days.push(k); } lookDays.get(k).push(r); });
+  latestId = list[0].id;
+  if (days.length === 1) openDays.add(days[0]);   // 1日だけなら最初から開く
+  $("lookList").innerHTML = days.slice(0, lookLimit).map(dayCard).join("") +
+    (days.length > lookLimit ? `<div class="row" style="justify-content:center; margin-top:12px"><button class="secondary" id="btnMore">さらに表示（残り${days.length - lookLimit}日）</button></div>` : "");
 }
 ["fCircuit", "fClass", "fTireMaker", "fTire", "fDriver"].forEach(id => $(id).addEventListener("change", () => {
   const fl = settings.filters;
@@ -1491,7 +1511,7 @@ function renderLook(){
 }));
 function doSearch(){
   clearTimeout(textTimer); settings.filters.text = $("fText").value; saveSettings();
-  searched = { ...settings.filters }; lookLimit = 30; openIds.clear(); renderLook();
+  searched = { ...settings.filters }; lookLimit = 30; openIds.clear(); openDays.clear(); renderLook();
   const s = $("lookSummary"); if (s.scrollIntoView) s.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 let textTimer = null;
@@ -1499,7 +1519,7 @@ $("btnSearch").addEventListener("click", () => doSearch());
 $("btnReset").addEventListener("click", () => {
   clearTimeout(textTimer);
   settings.filters = {}; saveSettings();
-  searched = null; lookLimit = 30; openIds.clear();
+  searched = null; lookLimit = 30; openIds.clear(); openDays.clear();
   renderLook();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
@@ -1516,12 +1536,13 @@ $("lookList").addEventListener("click", e => {
   const im = e.target.closest("img[data-ph]");
   if (im){ const r = records.find(x => x.id === im.closest(".rec").dataset.id); if (r) openPhotos(r.photos.slice(), Number(im.dataset.i)); return; }
   if (e.target.id === "btnMore"){ lookLimit += 30; renderLook(); return; }
+  const gb = e.target.closest("button[data-dayact]");
+  if (gb){ const g = gb.closest(".daygrp"), day = g.dataset.day; if (gb.dataset.dayact === "open") openDays.add(day); else openDays.delete(day); g.outerHTML = dayCard(day); return; }
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const r = records.find(x => x.id === b.closest(".rec").dataset.id); if (!r) return;
   if (b.dataset.act === "open" || b.dataset.act === "close"){
     if (b.dataset.act === "open") openIds.add(r.id); else openIds.delete(r.id);
-    const i = [...$("lookList").querySelectorAll(".rec")].indexOf(b.closest(".rec"));
-    b.closest(".rec").outerHTML = recCard(r, i === 0); return;
+    b.closest(".rec").outerHTML = recCard(r, r.id === latestId); return;
   }
   if (b.dataset.act === "edit") openEditor(r);
   if (b.dataset.act === "hot") openEditor(r, { focus: "pFLh" });
