@@ -322,6 +322,15 @@
           <label class="f">出走台数<input type="text" inputmode="numeric" data-f="entrants" placeholder="例 18"></label>
         </div>
       </details>
+      <details class="sec" id="secLog"><summary><span class="st">走行データ（速度・回転数・排気温・水温）</span><span class="sv" id="sumLog"></span></summary>
+        <p class="sub small" style="margin:0 0 8px">最高と最低を入れます。MAXクラスは排気温の欄が出ません。</p>
+        <div class="grid">
+          <div class="f" id="logRow_speed"><span>速度 km/h</span><div class="row" style="flex-wrap:nowrap; gap:8px"><input type="text" inputmode="decimal" data-f="speedMax" placeholder="最高"><input type="text" inputmode="decimal" data-f="speedMin" placeholder="最低"></div></div>
+          <div class="f" id="logRow_rpm"><span>回転数 rpm</span><div class="row" style="flex-wrap:nowrap; gap:8px"><input type="text" inputmode="decimal" data-f="rpmMax" placeholder="最高"><input type="text" inputmode="decimal" data-f="rpmMin" placeholder="最低"></div></div>
+          <div class="f" id="logRow_egt"><span>排気温 ℃</span><div class="row" style="flex-wrap:nowrap; gap:8px"><input type="text" inputmode="decimal" data-f="egtMax" placeholder="最高"><input type="text" inputmode="decimal" data-f="egtMin" placeholder="最低"></div></div>
+          <div class="f" id="logRow_water"><span>水温 ℃</span><div class="row" style="flex-wrap:nowrap; gap:8px"><input type="text" inputmode="decimal" data-f="waterMax" placeholder="最高"><input type="text" inputmode="decimal" data-f="waterMin" placeholder="最低"></div></div>
+        </div>
+      </details>
       <details class="sec" id="secCar"><summary><span class="st">車両（ヒート数・エンジン・フレーム）</span><span class="sv" id="sumCar"></span></summary>
         <div class="grid g3">
           <div class="stepper">タイヤ使用ヒート数<div class="ctl"><button type="button" data-step="tireHeats" data-d="-1">−</button><input type="text" inputmode="numeric" data-f="tireHeats"><button type="button" data-step="tireHeats" data-d="1">＋</button></div></div>
@@ -345,7 +354,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：34</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：35</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -406,7 +415,10 @@ function airDensity(T, RH, p){
 }
 const WHEELS = [["FL", "左前"], ["FR", "右前"], ["RL", "左後"], ["RR", "右後"]];
 const PFIELDS = WHEELS.flatMap(([w]) => ["p" + w + "c", "p" + w + "h"]);
-const NUMF = ["gearF", "gearR", "tireHeats", "pos", "entrants", "airTemp", "humidity", "pressure", "trackTemp", ...PFIELDS];
+// 走行データ（速度・回転数・排気温・水温の最高／最低）
+const LOGS = [["speed", "速度", "km/h"], ["rpm", "回転数", "rpm"], ["egt", "排気温", "℃"], ["water", "水温", "℃"]];
+const LOGF = LOGS.flatMap(([k]) => [k + "Max", k + "Min"]);
+const NUMF = ["gearF", "gearR", "tireHeats", "pos", "entrants", "airTemp", "humidity", "pressure", "trackTemp", ...PFIELDS, ...LOGF];
 const STYPES = ["練習", "予選", "ヒート1", "ヒート2", "プレファイナル", "決勝", "テスト"];
 const WEATHERS = ["晴れ", "曇り", "雨", "霧", "雪", "雷雨"];
 const SURFACES = ["ドライ", "ハーフ", "ウェット"];
@@ -444,6 +456,7 @@ function blankRecord(){
     clip: "", carbLo: "", carbHi: "",
     best: "", topBest: "", pos: null, entrants: null, zekken: "", memo: "", photos: [] };
   PFIELDS.forEach(f => r[f] = null);
+  LOGF.forEach(f => r[f] = null);
   return r;
 }
 // サーキット名の変更（古い名前 → 新しい名前）
@@ -999,6 +1012,7 @@ function updateSummaries(){
   const wx = j([r.weather, r.airTemp != null ? fmtNum(r.airTemp) + "℃" : "", r.humidity != null ? "湿度" + fmtNum(r.humidity) + "%" : "", r.trackTemp != null ? "路面" + fmtNum(r.trackTemp) + "℃" : ""]);
   $("sumWx").innerHTML = wx ? esc(wx) : `<span class="warn">${esc($("wxStatus").textContent.includes("取得中") ? "取得中…" : "未取得（開くと再取得できます）")}</span>`;
   $("sumResult").textContent = j([r.zekken ? "No." + r.zekken : "", r.best ? "ベスト " + r.best : "", r.pos != null ? fmtNum(r.pos) + "位" + (r.entrants != null ? "/" + fmtNum(r.entrants) + "台" : "") : ""]) || "あとで入力";
+  $("sumLog").textContent = LOGS.filter(([k]) => r[k + "Max"] != null || r[k + "Min"] != null).map(([k, n]) => n).join("・") || "あとで入力";
   $("sumCar").textContent = j([r.tireHeats != null ? fmtNum(r.tireHeats) + "ヒート目" : "", r.engine, r.frame]) || "未入力";
 }
 function writeAll(){ document.querySelectorAll("#view-edit [data-f]").forEach(el => writeField(el.dataset.f)); HM_F.forEach(writeHM); buildChips(); buildDriverChips(); updateCarb(); refreshDerived(); }
@@ -1007,6 +1021,7 @@ function updateCarb(){
   if (!editing) return;
   const r = editing.rec, c = r.className, max = isMax(c), el = F("jet");
   $("carbHint").hidden = !!c; $("carbMax").hidden = !c || !max; $("carbStd").hidden = !c || max;
+  $("logRow_egt").hidden = max;   // MAXクラスは排気温が取れない
   if (max && !r.jet && !editing.touched.has("jet")){ editing.autoPref.jet = "1"; el.value = "1"; el.classList.add("auto"); }
   else if (!max && editing.autoPref.jet !== undefined){ delete editing.autoPref.jet; el.value = r.jet || ""; el.classList.remove("auto"); }
 }
@@ -1448,6 +1463,7 @@ function recCard(r, highlight = false){
       ${r.best ? `<div>ベスト <b>${esc(r.best)}</b>${gapText(r)}</div>` : ""}
       ${r.pos != null ? `<div>順位 <b>${fmtNum(r.pos)}位</b>${r.entrants != null ? `／${fmtNum(r.entrants)}台` : ""}</div>` : ""}
       ${r.frame || r.engine ? `<div>${esc([r.frame, r.engine].filter(Boolean).join("・"))}</div>` : ""}
+      ${LOGS.filter(([k]) => r[k + "Max"] != null || r[k + "Min"] != null).map(([k, n, u]) => `<div>${n} 最高 <b>${r[k + "Max"] != null ? fmtNum(r[k + "Max"]) : "-"}</b>・最低 <b>${r[k + "Min"] != null ? fmtNum(r[k + "Min"]) : "-"}</b> ${u}</div>`).join("")}
     </div>
     ${cond ? `<div class="sub small" style="margin-top:6px">${esc(cond)}</div>` : ""}
     ${r.memo ? `<div class="memo">${esc(r.memo)}</div>` : ""}
