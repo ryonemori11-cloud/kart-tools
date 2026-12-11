@@ -219,7 +219,10 @@
           <label class="f wide">キーワード<input type="search" id="fText" placeholder="フレーム・エンジン・メモなど"></label>
         </div>
       </details>
-      <button id="btnSearch" type="button" style="width:100%; margin-top:12px; padding:12px; font-size:16px">検索</button>
+      <div class="row" style="margin-top:12px; flex-wrap:nowrap">
+        <button id="btnSearch" type="button" style="flex:1; padding:12px; font-size:16px">検索</button>
+        <button id="btnReset" type="button" class="secondary" style="padding:12px 18px; font-size:16px">リセット</button>
+      </div>
     </div>
     <div id="lookSummary"></div>
     <div id="lookList"></div>
@@ -340,14 +343,14 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：26</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：28</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
       <div class="row"><input type="text" id="cName" placeholder="名前" style="flex:1 1 130px"><input type="text" id="cLatLon" placeholder="緯度, 経度" style="flex:2 1 180px"><button id="btnCAdd" class="secondary">追加・更新</button></div>
       <ul class="list" id="listCircuits"></ul></div>
     <div class="card"><h2>ドライバー</h2><p class="sub small" style="margin:0 0 8px">名前は漢字のフルネームで入れてください（リザルトを探すときに使います）。別名（ローマ字など）は、ロガーのデータと突き合わせるときに使います。</p>
-      <div class="row"><input type="text" id="dName" placeholder="名前（例 服部颯空）" style="flex:1 1 140px"><input type="text" id="dAlias" placeholder="別名（例 SORA）" style="flex:1 1 140px"><button id="btnDAdd" class="secondary">追加</button></div>
+      <div class="row"><input type="text" id="dName" placeholder="名前（例 米森亮祐）" style="flex:1 1 140px"><input type="text" id="dAlias" placeholder="別名（例 SORA）" style="flex:1 1 140px"><button id="btnDAdd" class="secondary">追加</button></div>
       <ul class="list" id="listDrivers"></ul></div>
     <div class="card"><h2>クラス</h2>
       <div class="row"><input type="text" id="clName" placeholder="クラス名" style="flex:1"><button id="btnClAdd" class="secondary">追加</button></div>
@@ -417,6 +420,8 @@ const DEFAULTS = {
     { name:"もてぎ", lat:36.533, lon:140.227 }, { name:"鈴鹿", lat:34.843, lon:136.531 },
     { name:"APG", lat:35.285, lon:138.925 }, { name:"SUGO", lat:38.148, lon:140.773 },
     { name:"瑞浪", lat:35.41525, lon:137.28556 },
+    { name:"新東京", lat:35.4558504, lon:140.0916085 }, { name:"中山カートウェイ", lat:34.7835560, lon:134.1778734 },
+    { name:"神戸", lat:34.7082353, lon:135.0926794 }, { name:"新潟", lat:null, lon:null },
   ],
   classes: ["OK", "OK-J", "OK-N", "FS-125", "X30 Senior", "X30 Junior", "Senior MAX", "MAX Masters", "Junior MAX", "Mini MAX", "Micro MAX", "YAMAHA SS", "YAMAHA スーパーSS", "KZ2"],
   tires: ["MOJO D5", "MOJO D2", "MOJO W5（レイン）", "MOJO C2", "MOJO CW（レイン）", "DUNLOP SL6", "DUNLOP SL22", "DUNLOP SLFD", "DUNLOP W2（レイン）", "VEGA XH4", "VEGA W6（レイン）", "Vega", "SHINKO SHO", "SHINKO SHM", "MAXXIS SPORT", "LeCont", "Komet"],
@@ -1492,6 +1497,13 @@ function doSearch(){
 }
 let textTimer = null;
 $("btnSearch").addEventListener("click", () => doSearch());
+$("btnReset").addEventListener("click", () => {
+  clearTimeout(textTimer);
+  settings.filters = {}; saveSettings();
+  searched = null; lookLimit = 30; openIds.clear();
+  renderLook();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 $("fText").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("fText").blur(); doSearch(); } });
 $("fText").addEventListener("input", () => { clearTimeout(textTimer); textTimer = setTimeout(() => { settings.filters.text = $("fText").value; saveSettings(); renderLook(); }, 250); });
 $("btnHere").addEventListener("click", async () => {
