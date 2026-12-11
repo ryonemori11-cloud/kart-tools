@@ -336,14 +336,14 @@
   <section id="view-settings" hidden>
     <div class="card">
       <h2>保存（バックアップ）</h2>
-      <p class="sub" style="margin:0 0 12px">記録はこの端末のブラウザ内に保存されています。機種変更やデータ削除に備えて、ときどき「Driveに保存」してください。スマホでは共有メニューからGoogleドライブを選べます。</p>
+      <p class="sub" style="margin:0 0 12px">記録はこの端末のブラウザ内に保存されています。機種変更やデータ削除に備えて、ときどき「データを保存する」を押してください。パソコンでは保存する場所を選べます。スマホでは共有メニューから、Googleドライブやファイルなど、好きな保存先を選べます。</p>
       <div class="row">
-        <button id="btnDrive">Driveに保存</button>
+        <button id="btnDrive">データを保存する</button>
         <label class="btn secondary">ファイルから読み込む<input type="file" id="impFile" accept=".json,application/json" hidden></label>
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：31</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：32</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1529,7 +1529,7 @@ $("lookList").addEventListener("click", e => {
 });
 
 /* =========================================================
-   保存ファイル（Drive）・読み込み
+   保存ファイル・読み込み
    ========================================================= */
 async function exportPayload(){
   const photos = {};
@@ -1544,14 +1544,22 @@ $("btnDrive").addEventListener("click", async () => {
   const name = `setup-note-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}.json`;
   const blob = new Blob([JSON.stringify(await exportPayload())], { type: "application/json" });
   let done = false;
-  try {
-    const file = new File([blob], name, { type: "application/json" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file], title: "セット記録ノート" }); done = true; }
-  } catch (e){ if (e && e.name === "AbortError") return; }
+  if (window.showSaveFilePicker){   // パソコンのブラウザ：保存する場所を選べる
+    try {
+      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "セット記録ノート", accept: { "application/json": [".json"] } }] });
+      const w = await h.createWritable(); await w.write(blob); await w.close(); done = true; toast("保存しました");
+    } catch (e){ if (e && e.name === "AbortError") return; }
+  }
+  if (!done){   // スマホ：共有メニューから保存先を選べる
+    try {
+      const file = new File([blob], name, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file], title: "セット記録ノート" }); done = true; }
+    } catch (e){ if (e && e.name === "AbortError") return; }
+  }
   if (!done){
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-    toast("ファイルを保存しました。Driveのフォルダに入れてください");
+    toast("ファイルを保存しました。ダウンロードの中を、好きな場所に移してください");
   }
   settings.lastExport = d.toISOString(); saveSettings(); renderStorage();
 });
@@ -1679,10 +1687,10 @@ $("btnClAdd").addEventListener("click", () => addSimple("clName", "classes"));
 $("btnTAdd").addEventListener("click", () => addSimple("tName", "tires"));
 function renderStorage(){
   const el = $("storageInfo");
-  if (!storageOK){ el.innerHTML = `<span class="warn">この環境では自動保存できません。終わったら必ず「Driveに保存」してください。</span>`; return; }
+  if (!storageOK){ el.innerHTML = `<span class="warn">この環境では自動保存できません。終わったら必ず「データを保存する」を押してください。</span>`; return; }
   const parts = [`記録 ${alive().length}件`];
   if (persisted === false) parts.push(`<span class="warn">ブラウザの永続保存が未許可です</span>`);
-  if (!settings.lastExport) parts.push(alive().length ? `<span class="warn">まだDriveに保存していません</span>` : "Driveへの保存：まだありません");
+  if (!settings.lastExport) parts.push(alive().length ? `<span class="warn">まだデータを保存していません</span>` : "データの保存：まだありません");
   else {
     const days = Math.floor((Date.now() - Date.parse(settings.lastExport)) / 86400000);
     const d = new Date(settings.lastExport), t = `最終保存 ${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}${days >= 1 ? `（${days}日前）` : ""}`;
@@ -1740,7 +1748,7 @@ async function init(){
     if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { persisted = !!p; renderStorage(); }).catch(() => {});
   } catch (e){
     storageOK = false; setSaveState("自動保存できません", true);
-    const n = document.createElement("div"); n.className = "notice"; n.textContent = "この環境（プライベートブラウズなど）では自動保存が使えません。終わったら必ず「設定・保存」→「Driveに保存」してください。"; $("notices").appendChild(n);
+    const n = document.createElement("div"); n.className = "notice"; n.textContent = "この環境（プライベートブラウズなど）では自動保存が使えません。終わったら必ず「設定・保存」→「データを保存する」してください。"; $("notices").appendChild(n);
   }
   if (!settings.filters.circuit){ const last = sorted(alive())[0]; if (last) settings.filters.circuit = last.circuit; }
   document.body.classList.remove("loading");
