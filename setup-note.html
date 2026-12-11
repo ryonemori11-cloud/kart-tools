@@ -182,8 +182,6 @@
   .past .near{ color:var(--accent); font-weight:600; }
   .tgt{ display:grid; grid-template-columns:auto 1fr 1fr; gap:4px 10px; align-items:baseline; font-variant-numeric:tabular-nums; font-size:13px; }
   .tgt b{ font-size:18px; }
-  .dline{ font-size:13px; color:var(--sub); margin-top:4px; }
-  .dline b{ font-weight:600; }
   #toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:rgba(29,29,31,.92); color:#fff; padding:10px 18px; border-radius:980px;
     font-size:14px; z-index:50; opacity:0; transition:opacity .2s; pointer-events:none; }
   #toast.show{ opacity:1; }
@@ -342,7 +340,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：24</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：25</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1383,51 +1381,12 @@ function renderFilters(){
   ds.value = dIds.includes(fl.driverId) ? fl.driverId : "";
   $("fText").value = fl.text || "";
 }
-/* ---------- 前のセッションから変えた所 ---------- */
-// 比べる相手：同じ日・同じドライバー・同じサーキットの1つ前。その日の最初なら、同じサーキットの前回
-function prevOf(r){
-  if (!r.circuit) return null;
-  const k = sortKey(r);
-  const c = alive().filter(x => x.id !== r.id && x.circuit === r.circuit && (r.driverId ? x.driverId === r.driverId : norm(x.className) === norm(r.className)) && sortKey(x) < k);
-  if (!c.length) return null;
-  c.sort((a, b) => sortKey(b) > sortKey(a) ? 1 : -1);
-  return { p: c[0], sameDay: c[0].date === r.date };
-}
-function diffOf(r){
-  const pv = prevOf(r); if (!pv) return null;
-  const p = pv.p, items = [], chg = new Set();
-  const has = v => v !== null && v !== undefined && v !== "";
-  if (has(r.gearF) && has(r.gearR) && has(p.gearF) && has(p.gearR) && (r.gearF !== p.gearF || r.gearR !== p.gearR)){
-    items.push(`ギア ${p.gearF}×${p.gearR}→${r.gearF}×${r.gearR}`); chg.add("gear");
-  }
-  // コールド圧：同じ量なら「前」「後」「全部」にまとめる
-  const d = {}; WHEELS.forEach(([w]) => { const a = r["p" + w + "c"], b = p["p" + w + "c"]; if (a != null && b != null && Math.abs(a - b) > 0.05){ d[w] = a - b; chg.add("p" + w + "c"); } });
-  const sg = v => (v > 0 ? "+" : "−") + fmtNum(Math.abs(Math.round(v * 10) / 10));
-  const ks = Object.keys(d);
-  if (ks.length){
-    const same = (ws) => ws.every(w => d[w] != null && Math.abs(d[w] - d[ws[0]]) < 0.05);
-    if (ks.length === 4 && same(["FL", "FR", "RL", "RR"])) items.push(`エア全部 ${sg(d.FL)}`);
-    else {
-      const part = (ws, name) => { if (ws.every(w => d[w] != null) && same(ws)) { items.push(`${name}圧 ${sg(d[ws[0]])}`); return true; } return false; };
-      const fDone = part(["FL", "FR"], "前"), rDone = part(["RL", "RR"], "後");
-      WHEELS.forEach(([w, n]) => { if (d[w] == null) return; if ((w[0] === "F" && fDone) || (w[0] === "R" && rDone)) return; items.push(`${n} ${sg(d[w])}`); });
-    }
-  }
-  const txt = (f, label) => { if (has(r[f]) && has(p[f]) && norm(r[f]) !== norm(p[f])){ items.push(`${label} ${p[f]}→${r[f]}`); chg.add(f); } };
-  txt("jet", "ジェット"); txt("clip", "クリップ"); txt("carbLo", "Lo"); txt("carbHi", "Hi"); txt("tire", "タイヤ"); txt("engine", "エンジン"); txt("frame", "フレーム");
-  return { items, chg, p, sameDay: pv.sameDay };
-}
-function diffLine(df){
-  if (!df) return "";
-  const from = df.sameDay ? `前のセッション${df.p.stype || df.p.time ? "（" + esc(df.p.stype || df.p.time) + "）" : ""}から` : `前回 ${esc(fmtDate(df.p).replace(/^\d{4}\//, ""))}から`;
-  return `<div class="dline">${from}：${df.items.length ? `<b>${esc(df.items.join("・"))}</b>` : "変更なし"}</div>`;
-}
-function pressTable(r, chg){
+function pressTable(r){
   const has = WHEELS.some(([w]) => r["p" + w + "c"] != null || r["p" + w + "h"] != null);
   if (!has) return "";
   const v = x => x == null ? "-" : fmtNum(x);
   const rise = w => { const c = r["p" + w + "c"], h = r["p" + w + "h"]; return c != null && h != null ? (h - c >= 0 ? "+" : "") + fmtNum(h - c) : ""; };
-  return `<div class="car pview">${crossHTML("コールド", "cold", w => `<div class="v${chg && chg.has("p" + w + "c") ? " chg" : ""}">${v(r["p" + w + "c"])}</div><span class="rise"></span>`)}<div class="arr">→</div>${crossHTML("ホット", "hot", w => `<div class="v">${v(r["p" + w + "h"])}</div><span class="rise">${rise(w)}</span>`)}</div>`;
+  return `<div class="car pview">${crossHTML("コールド", "cold", w => `<div class="v">${v(r["p" + w + "c"])}</div><span class="rise"></span>`)}<div class="arr">→</div>${crossHTML("ホット", "hot", w => `<div class="v">${v(r["p" + w + "h"])}</div><span class="rise">${rise(w)}</span>`)}</div>`;
 }
 // ラップ "47.505" / "1:02.345" / "47'5" → 秒
 function lapSec(t){
@@ -1448,11 +1407,9 @@ function recCard(r, highlight = false){
   const res = [r.best ? `ベスト ${esc(r.best)}` : "", r.pos != null ? `${fmtNum(r.pos)}位${r.entrants != null ? "／" + fmtNum(r.entrants) + "台" : ""}` : ""].filter(Boolean).join("　");
   const head = `${highlight ? `<div class="tag">最新の記録</div>` : ""}
     <div class="rh"><b>${esc(fmtDate(r))}</b><span class="sub">${esc(r.stype || "")}</span></div>`;
-  const df = diffOf(r);
   if (!openIds.has(r.id)){
     return `<div class="card rec fold ${highlight ? "hl" : ""}" data-id="${esc(r.id)}">${head}
     <div class="line2"><span class="meta" style="margin:0">${esc(who || r.circuit || "")}</span><button class="secondary mini tgl" data-act="open">詳細 ▼</button></div>
-    ${diffLine(df)}
     ${res || (r.photos && r.photos.length) ? `<div class="bt">${res}${r.photos && r.photos.length ? `${res ? "　" : ""}<span class="phcount">写真${r.photos.length}枚</span>` : ""}</div>` : ""}</div>`;
   }
   const ra = ratioOf(r.gearF, r.gearR);
@@ -1462,10 +1419,9 @@ function recCard(r, highlight = false){
   return `<div class="card rec ${highlight ? "hl" : ""}" data-id="${esc(r.id)}">
     ${head}
     <div class="meta">${esc([r.circuit, driverName(r.driverId) || r.driver, r.className, r.tire + (r.tireHeats != null ? `（${r.tireHeats}ヒート目）` : "")].filter(x => x && x.trim()).join("　／　"))}</div>
-    ${diffLine(df)}
-    ${pressTable(r, df && df.chg)}
+    ${pressTable(r)}
     <div class="kvs">
-      <div>ギア <b${df && df.chg.has("gear") ? ' class="chg"' : ""}>${r.gearF != null && r.gearR != null ? `${r.gearF}×${r.gearR}` : "-"}</b>${ra !== null ? `（${ra.toFixed(3)}）` : ""}</div>
+      <div>ギア <b>${r.gearF != null && r.gearR != null ? `${r.gearF}×${r.gearR}` : "-"}</b>${ra !== null ? `（${ra.toFixed(3)}）` : ""}</div>
       ${r.jet || r.clip ? `<div>ジェット <b>${esc(r.jet || "-")}</b>${r.clip ? `・クリップ <b>${esc(r.clip)}</b>段目` : ""}</div>` : ""}
       ${r.carbLo || r.carbHi ? `<div>キャブ Lo <b>${esc(fmtHM(parseHM(r.carbLo)) || r.carbLo || "-")}</b>・Hi <b>${esc(fmtHM(parseHM(r.carbHi)) || r.carbHi || "-")}</b></div>` : ""}
       ${r.best ? `<div>ベスト <b>${esc(r.best)}</b>${gapText(r)}</div>` : ""}
