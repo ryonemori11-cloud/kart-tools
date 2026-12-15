@@ -317,7 +317,7 @@
         <div class="grid">
           <label class="f">ゼッケン<input type="text" inputmode="numeric" data-f="zekken" placeholder="例 98"></label>
           <label class="f">ベストラップ<input type="text" inputmode="decimal" data-f="best" placeholder="例 47.505"></label>
-          <label class="f">トップのベスト<input type="text" inputmode="decimal" data-f="topBest" placeholder="例 46.902"></label>
+          <label class="f"><span id="lblTop">ファステストラップ</span><input type="text" inputmode="decimal" data-f="topBest" placeholder="例 46.902"></label>
           <label class="f">順位<input type="text" inputmode="numeric" data-f="pos" placeholder="例 3"></label>
           <label class="f">出走台数<input type="text" inputmode="numeric" data-f="entrants" placeholder="例 18"></label>
         </div>
@@ -354,7 +354,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：38</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：39</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -419,7 +419,9 @@ const PFIELDS = WHEELS.flatMap(([w]) => ["p" + w + "c", "p" + w + "h"]);
 const LOGS = [["speed", "速度", "km/h"], ["rpm", "回転数", "rpm"], ["egt", "排気温", "℃"], ["water", "水温", "℃"]];
 const LOGF = LOGS.flatMap(([k]) => [k + "Max", k + "Min"]);
 const NUMF = ["gearF", "gearR", "tireHeats", "pos", "entrants", "airTemp", "humidity", "pressure", "trackTemp", ...PFIELDS, ...LOGF];
-const STYPES = ["練習", "予選", "ヒート1", "ヒート2", "プレファイナル", "決勝", "テスト"];
+const STYPES = ["練習", "タイムトライアル", "予選", "ヒート1", "ヒート2", "プレファイナル", "決勝", "テスト"];
+// 比べる相手の名前：タイムトライアルだけ「トップのタイム」、それ以外（予選・ヒート・決勝など）は「ファステストラップ」
+const topLabel = st => /^(タイムトライアル|T\.?T)$/i.test(String(st || "").trim()) ? "トップのタイム" : "ファステストラップ";
 const WEATHERS = ["晴れ", "曇り", "雨", "霧", "雪", "雷雨"];
 const SURFACES = ["ドライ", "ハーフ", "ウェット"];
 const CLIPS = ["1", "2", "3", "4", "5"];
@@ -638,7 +640,12 @@ function parseResult(text){
     rows.push({ pos, no, best: best ? best.txt : "", bestSec: best ? best.sec : null, raw: s.replace(/\s{2,}/g, " ") });
   }
   const bs = rows.filter(r => r.bestSec != null).map(r => r.bestSec);
-  const top = bs.length ? Math.min(...bs) : null;
+  let top = bs.length ? Math.min(...bs) : null;
+  // 表の下に印刷されている「ベストラップ」（ファステストラップ）があれば、そちらを使う
+  const flat = text.replace(/\s+/g, " ");
+  let pm = flat.match(/(?:best\s*lap|ベスト\s*ラップ)\s*[:：]\s*(?:no\.?\s*)?\d+.{0,40}?(\d{2,3})\s?[.,]\s?(\d{3})/i)
+    || flat.match(/(\d{2,3})\s?[.,]\s?(\d{3})\s+\d{1,2}\s*[\/／]\s*\d{1,2}\s+\d{2,3}\s?[.,]\s?\d{3}\s*k/i);
+  if (pm){ const v = Number(pm[1] + "." + pm[2]); if (v >= 15 && v < 200 && (top === null || v <= top + 0.2)) top = v; }
   return { rows, top: top != null ? top.toFixed(3) : "", entrants: rows.length };
 }
 function renderOcr(res){
@@ -653,7 +660,7 @@ function renderOcr(res){
     const near = ocrRows.map((r, i) => [r, i]).filter(([r]) => r.no && r.no.length === z.length && [...r.no].filter((ch, k) => ch !== z[k]).length === 1);
     if (near.length === 1){ ocrPick = near[0][1]; guess = true; }
   }
-  $("ocrBody").innerHTML = `<div class="sub small">トップのベスト <b>${esc(res.top || "-")}</b>・出走 <b>${res.entrants}</b>台（読み取った行の数）</div>
+  $("ocrBody").innerHTML = `<div class="sub small">${esc(topLabel(editing && editing.rec.stype))} <b>${esc(res.top || "-")}</b>・出走 <b>${res.entrants}</b>台（読み取った行の数）</div>
     <p class="sub small" style="margin:6px 0 0">${guess ? `ゼッケン${esc(z)}は見つかりませんでしたが、たぶんこの行です（No.${esc(ocrRows[ocrPick].no)}と読めました）。違う場合は正しい行をタップしてください。` : ocrPick >= 0 ? `ゼッケン${esc(z)}の行に印を付けました。違う場合は正しい行をタップしてください。` : z ? `ゼッケン${esc(z)}の行が見つかりませんでした。この選手の行をタップしてください。` : "この選手の行をタップしてください。"}</p>` +
     ocrRows.map((r, i) => `<button type="button" class="ocrrow ${i === ocrPick ? "on" : ""}" data-i="${i}"><b>${r.pos != null ? r.pos + "位" : "順位なし"}</b>　No.<b>${esc(r.no || "?")}</b>　ベスト <b>${esc(r.best || "-")}</b><span class="raw">${esc(r.raw)}</span></button>`).join("");
   $("ocrApply").disabled = ocrPick < 0;
@@ -1063,6 +1070,7 @@ function updateSummaries(){
   $("sumWx").innerHTML = wx ? esc(wx) : `<span class="warn">${esc($("wxStatus").textContent.includes("取得中") ? "取得中…" : "未取得（開くと再取得できます）")}</span>`;
   $("sumResult").textContent = j([r.zekken ? "No." + r.zekken : "", r.best ? "ベスト " + r.best : "", r.pos != null ? fmtNum(r.pos) + "位" + (r.entrants != null ? "/" + fmtNum(r.entrants) + "台" : "") : ""]) || "あとで入力";
   $("sumLog").textContent = LOGS.filter(([k]) => r[k + "Max"] != null || r[k + "Min"] != null).map(([k, n]) => n).join("・") || "あとで入力";
+  $("lblTop").textContent = topLabel(r.stype);
   $("sumCar").textContent = j([r.tireHeats != null ? fmtNum(r.tireHeats) + "ヒート目" : "", r.engine, r.frame]) || "未入力";
 }
 function writeAll(){ document.querySelectorAll("#view-edit [data-f]").forEach(el => writeField(el.dataset.f)); HM_F.forEach(writeHM); buildChips(); buildDriverChips(); updateCarb(); refreshDerived(); }
@@ -1468,9 +1476,10 @@ function lapSec(t){
 }
 function gapText(r){
   const a = lapSec(r.best), b = lapSec(r.topBest);
-  if (a === null || b === null) return r.topBest ? `（トップ ${esc(r.topBest)}）` : "";
+  const lb = r.stype && topLabel(r.stype) === "トップのタイム" ? "トップ" : "ファステスト";
+  if (a === null || b === null) return r.topBest ? `（${lb} ${esc(r.topBest)}）` : "";
   const g = a - b;
-  return g <= 0.0005 ? `（セッション最速）` : `（トップ ${esc(r.topBest)}、+${g.toFixed(3)}）`;
+  return g <= 0.0005 ? `（セッション最速）` : `（${lb} ${esc(r.topBest)}、+${g.toFixed(3)}）`;
 }
 const openIds = new Set();
 const gearUpIds = new Set();   // 「ドライブ1枚上の場合」を出している記録
