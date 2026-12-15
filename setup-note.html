@@ -354,7 +354,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：36</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：37</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -613,6 +613,7 @@ async function ocrWorker(){
 function parseResult(text){
   const lines = text.split(/\n/).map(x => x.trim()).filter(Boolean);
   const race = /total\s*time/i.test(text);
+  const slFormat = /km\s*\/\s*h/i.test(text);   // 「…所要時間・トップ差・km/h・ベストタイム・ベスト周回」の並びの結果表（SLカートミーティングなど）
   const rows = [];
   for (const ln of lines){
     if (/penalty|catalog|fastest|results\s*no|best\s*time|^pos\b/i.test(ln)) continue;
@@ -626,7 +627,11 @@ function parseResult(text){
     if (lead[2] != null){ pos = Number(lead[1]); no = lead[2]; }
     else if (laps.length){ pos = Number(lead[1]); }
     else no = lead[1];
-    const best = laps.length ? (race ? laps[laps.length - 1] : laps[0]) : null;
+    let best = laps.length ? (race ? laps[laps.length - 1] : laps[0]) : null;
+    if (slFormat){   // 行の終わりが「ベストタイム  ベスト周回」の形なら、そのベストタイムを使う（km/hやトップ差と取り違えない）
+      const tl = s.match(/(\d{1,3})\s?[.,]\s?(\d{3})\s+(\d{1,2})\s*$/);
+      if (tl){ const sec = Number(tl[1] + "." + tl[2]); if (sec >= 15 && sec < 200){ best = { sec, txt: tl[1] + "." + tl[2] }; if (!laps.length) laps.push(best); } }
+    }
     rows.push({ pos, no, best: best ? best.txt : "", bestSec: best ? best.sec : null, raw: s.replace(/\s{2,}/g, " ") });
   }
   const bs = rows.filter(r => r.bestSec != null).map(r => r.bestSec);
