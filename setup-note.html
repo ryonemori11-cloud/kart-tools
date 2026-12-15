@@ -354,7 +354,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：39</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：40</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -1405,7 +1405,7 @@ $("btnSave").addEventListener("click", async () => {
     drop.forEach(f => { if (!editing.touched.has(f)) r[f] = ""; });
   }
   r.driver = driverName(r.driverId) || r.driver;
-  r.updatedAt = Date.now(); r.schema = SCHEMA;
+  r.updatedAt = Date.now(); r.schema = SCHEMA; r.edited = true;   // 手で入力・直した記録の印（ファイルの読み込みで上書きしない）
   ensureInList("circuits", r.circuit); ensureInList("classes", r.className); ensureInList("tires", r.tire);
   const i = records.findIndex(x => x.id === r.id);
   if (i >= 0) records[i] = r; else records.push(r);
@@ -1717,7 +1717,10 @@ $("impFile").addEventListener("change", ev => {
       fixCircuitList(j.settings && j.settings.circuits).forEach(c => { if (c && c.name && !settings.circuits.some(x => x.name === c.name)) settings.circuits.push({ name: c.name, lat: c.lat, lon: c.lon }); });
       incoming = j.datasets.map(fromLogger).filter(Boolean);
     } else { alert("このノート、またはロガー解析で保存したファイルではありません"); return; }
-    if (!confirm(`「${f.name}」の記録 ${incoming.filter(r => !r.deleted).length}件を取り込みます。よろしいですか？`)) return;
+    // 取り込む前に、追加・上書き・そのまま残す記録の数を数えて見せる
+    const plan = x => { const i = records.findIndex(r => r.id === x.id); if (i < 0) return "add"; if (records[i].edited) return "protect"; return (x.updatedAt || 0) > (records[i].updatedAt || 0) ? "upd" : "keep"; };
+    const cnt = { add: 0, upd: 0, keep: 0, protect: 0 }; incoming.forEach(x => { cnt[plan(x)]++; });
+    if (!confirm(`「${f.name}」の記録 ${incoming.length}件を取り込みます。\n・新しく追加：${cnt.add}件\n・ファイルのほうが新しいので上書き：${cnt.upd}件\n・手で直した記録なので、そのまま残す：${cnt.protect}件\n・こちらのほうが新しいので、そのまま残す：${cnt.keep}件\n\n上書きが心配なときは「キャンセル」して、先に「データを保存する」で今の状態を保存してください。\nよろしいですか？`)) return;
     await saveUndo("ファイルの読み込み");
     if (j.photos && typeof j.photos === "object"){
       for (const [id, u] of Object.entries(j.photos)){
@@ -1728,12 +1731,13 @@ $("impFile").addEventListener("change", ev => {
     incoming.forEach(x => {
       const i = records.findIndex(r => r.id === x.id);
       if (i < 0){ records.push(x); add++; }
+      else if (records[i].edited) keep++;   // 手で直した記録は上書きしない
       else if ((x.updatedAt || 0) > (records[i].updatedAt || 0)){ records[i] = x; upd++; }
       else keep++;
     });
     try { await replaceAll(records); await saveSettings(); setSaveState("保存済み"); } catch (e){ setSaveState("保存に失敗しました", true); }
     renderAll();
-    alert(`取り込みました：追加 ${add}件、更新 ${upd}件、こちらの方が新しいため残した ${keep}件`);
+    alert(`取り込みました：追加 ${add}件、更新 ${upd}件、そのまま残した ${keep}件`);
     fillMissingWeather();
   };
   rd.readAsText(f);
