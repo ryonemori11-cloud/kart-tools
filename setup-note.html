@@ -195,7 +195,7 @@
 </style>
 </head>
 <body class="loading">
-<div id="phView" hidden><div class="bar"><span id="phInfo"></span><span><button class="mini" id="phPrev">◀</button> <button class="mini" id="phNext">▶</button> <button class="mini" id="phClose">閉じる</button></span></div><div class="box" id="phBox"><img id="phImg" alt=""></div></div>
+<div id="phView" hidden><div class="bar"><span id="phInfo"></span><span><button class="mini" id="phPrev">◀</button> <button class="mini" id="phNext">▶</button> <button class="mini" id="phOcr">この写真から読み取る</button> <button class="mini" id="phClose">閉じる</button></span></div><div class="box" id="phBox"><img id="phImg" alt=""></div></div>
 <div id="ocrView" hidden><div class="sheet">
   <div class="hd"><b>リザルトの読み取り</b><button class="plain mini" id="ocrClose" type="button">やめる</button></div>
   <div id="ocrBody"></div>
@@ -354,7 +354,7 @@
         <button id="btnUndo" class="plain" hidden></button>
       </div>
       <div id="storageInfo" class="sub small" style="margin-top:10px"></div>
-      <div class="sub small" style="margin-top:6px">ノートの版：35</div>
+      <div class="sub small" style="margin-top:6px">ノートの版：36</div>
       <p class="sub small" style="margin:8px 0 0">「ファイルから読み込む」は、このノートの保存ファイルのほか、ロガー解析（v3）で書き出したJSONのセット記録も取り込めます。同じ記録が両方にある場合は、更新日時が新しい方を残します。</p>
     </div>
     <div class="card"><h2>サーキット</h2><p class="sub small" style="margin:0 0 8px">緯度・経度は天気の自動取得と「現在地」に使います。Googleマップで長押しして出る「緯度, 経度」を貼り付けてください。</p>
@@ -664,21 +664,46 @@ $("ocrApply").addEventListener("click", () => {
   if (row.no && /^\d+$/.test(row.no)) set("zekken", row.no);
   $("ocrView").hidden = true; refreshDerived(); saveDraft(); toast("リザルトを入れました。数字が合っているか確かめてください");
 });
-$("ocrFile").addEventListener("change", async ev => {
-  const f = ev.target.files[0]; ev.target.value = ""; if (!f || !editing) return;
+// リザルトの画像から文字を読み取る。attach：読み取りに使った画像を写真としても記録に付ける
+async function runOcr(f, attach, recogSrc){
+  if (!editing) return;
   $("ocrApply").disabled = true; $("ocrView").hidden = false;
   $("ocrBody").innerHTML = `<p class="sub" id="ocrMsg" style="margin:4px 0">準備中…（初回は読み取りの部品を取ってくるので、電波のある所で1分ほどかかります）</p><div class="ocrbar"><i id="ocrBar"></i></div>`;
   ocrProg = (st, p) => { const m = $("ocrMsg"), b = $("ocrBar"); if (!m || !b) return; m.textContent = /recogniz/.test(st) ? "読み取り中…" : "準備中…（初回は電波のある所で1分ほどかかります）"; b.style.width = Math.round(p * 100) + "%"; };
-  // 写真として記録にも付けておく
-  shrinkPhoto(f).then(async p => { await photoPut(p); if (editing){ editing.rec.photos = (editing.rec.photos || []).concat(p.id); editing.touched.add("photos"); renderEditPhotos(); saveDraft(); } }).catch(() => {});
+  if (attach){   // 写真として記録にも付けておく
+    shrinkPhoto(f).then(async p => { await photoPut(p); if (editing){ editing.rec.photos = (editing.rec.photos || []).concat(p.id); editing.touched.add("photos"); renderEditPhotos(); saveDraft(); } }).catch(() => {});
+  }
   try {
     const w = await ocrWorker();
-    const { data } = await w.recognize(f);
+    const { data } = await w.recognize(recogSrc ? await recogSrc() : f);
     if ($("ocrView").hidden) return;
     renderOcr(parseResult(data.text || ""));
   } catch (e){
     $("ocrBody").innerHTML = `<p class="empty">読み取りの部品を用意できませんでした。初回は電波のある所で試してください。</p>`;
   } finally { ocrProg = null; }
+}
+$("ocrFile").addEventListener("change", ev => {
+  const f = ev.target.files[0]; ev.target.value = ""; if (!f || !editing) return;
+  runOcr(f, true);
+});
+// すでに記録に付けた写真から読み取る（縮小して保存した画像なので、文字が読みやすいように拡大して渡す）
+async function upscaleForOcr(blob){
+  const src = await createImageBitmap(blob), k = Math.min(2, 4000 / Math.max(src.width, src.height));   // 2倍（大きくなりすぎる時は上限まで）
+  if (k <= 1) return blob;
+  const c = document.createElement("canvas"); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, c.width, c.height);
+  return await new Promise(res => c.toBlob(res, "image/png"));
+}
+$("phOcr").addEventListener("click", async () => {
+  const id = phList[phIdx]; if (!id) return;
+  const ph = await photoGet(id).catch(() => null); if (!ph || !ph.blob){ toast("写真を読み込めませんでした"); return; }
+  if (!editing){   // 「調べる」から開いた写真：その記録の編集画面に切り替えてから読み取る
+    const r = records.find(x => !x.deleted && (x.photos || []).includes(id)); if (!r) return;
+    await openEditor(r);
+  }
+  $("phView").hidden = true;
+  $("secResult").open = true;
+  runOcr(ph.blob, false, () => upscaleForOcr(ph.blob));
 });
 function setSaveState(t, err = false){ const e = $("saveState"); e.textContent = t; e.classList.toggle("err", err); }
 async function saveRecord(r){
